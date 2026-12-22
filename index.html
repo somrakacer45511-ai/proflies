@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="th" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Profile | ข้อมูลการทำงาน</title>
+  <meta name="description" content="โปรไฟล์และพอร์ตโฟลิโอ: ประสบการณ์การทำงาน ทักษะ ผลงาน และช่องทางติดต่อ" />
+  <meta name="theme-color" content="#f7f4ee" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#121519" media="(prefers-color-scheme: dark)" />
+  <meta property="og:type" content="profile" />
+  <meta property="og:title" content="Profile | ข้อมูลการทำงาน" />
+  <meta property="og:description" content="ประสบการณ์การทำงาน ทักษะ ผลงาน และช่องทางติดต่อ" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Thai:wght@300;400;500;600&family=Noto+Serif+Thai:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/style.css" />
+  <script>
+    // Apply saved theme/lang before paint to avoid a flash.
+    (function () {
+      try {
+        var t = localStorage.getItem("theme");
+        if (!t) t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.dataset.theme = t;
+        var l = localStorage.getItem("lang");
+        if (l) document.documentElement.lang = l;
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#main" data-i18n="skip">ข้ามไปยังเนื้อหา</a>
+
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a href="#top" class="brand" id="brand-link" aria-label="Home">
+        <span class="brand-mark" data-bind="initials"></span>
+        <span class="brand-name" data-bind="name"></span>
+      </a>
+
+      <nav class="nav" id="site-nav" aria-label="Main">
+        <a href="#about" data-i18n="nav_about"></a>
+        <a href="#experience" data-i18n="nav_experience"></a>
+        <a href="#skills" data-i18n="nav_skills"></a>
+        <a href="#projects" data-i18n="nav_projects"></a>
+        <a href="#education" data-i18n="nav_education"></a>
+        <a href="#contact" data-i18n="nav_contact"></a>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" id="lang-th" data-lang="th">TH</button>
+          <button type="button" id="lang-en" data-lang="en">EN</button>
+        </div>
+        <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme">
+          <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg>
+          <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.5 8.5 0 0 1 9.4 4a8.5 8.5 0 1 0 10.6 10.6Z"/></svg>
+        </button>
+        <button type="button" class="icon-btn menu-btn" id="menu-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero container">
+      <div class="hero-text reveal">
+        <p class="eyebrow" data-bind="role"></p>
+        <h1 class="hero-title" data-bind="name"></h1>
+        <p class="hero-tagline" data-bind="tagline"></p>
+        <div class="hero-cta">
+          <a href="#contact" class="btn btn-primary" id="cta-contact">
+            <span data-i18n="cta_contact"></span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <a href="#" class="btn btn-ghost" id="cta-cv">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+            <span data-i18n="cta_cv"></span>
+          </a>
+        </div>
+        <ul class="socials" id="hero-socials"></ul>
+      </div>
+
+      <aside class="hero-card reveal" aria-label="Summary">
+        <div class="avatar-wrap">
+          <div class="avatar" id="avatar"><span data-bind="initials"></span></div>
+          <span class="status" id="status-badge"><span class="status-dot"></span><span data-i18n="available"></span></span>
+        </div>
+        <dl class="facts" id="facts"></dl>
+      </aside>
+    </section>
+
+    <section class="container stats reveal" id="stats" aria-label="Highlights"></section>
+
+    <!-- ABOUT -->
+    <section class="section container" id="about">
+      <header class="section-head reveal">
+        <span class="section-num">01</span>
+        <h2 data-i18n="nav_about"></h2>
+      </header>
+      <div class="about-body reveal" id="about-body"></div>
+    </section>
+
+    <!-- EXPERIENCE -->
+    <section class="section container" id="experience">
+      <header class="section-head reveal">
+        <span class="section-num">02</span>
+        <h2 data-i18n="nav_experience"></h2>
+      </header>
+      <ol class="timeline" id="timeline"></ol>
+    </section>
+
+    <!-- SKILLS -->
+    <section class="section container" id="skills">
+      <header class="section-head reveal">
+        <span class="section-num">03</span>
+        <h2 data-i18n="nav_skills"></h2>
+      </header>
+      <div class="skills-grid" id="skills-grid"></div>
+    </section>
+
+    <!-- PROJECTS -->
+    <section class="section container" id="projects">
+      <header class="section-head reveal">
+        <span class="section-num">04</span>
+        <h2 data-i18n="nav_projects"></h2>
+      </header>
+      <div class="filters reveal" id="project-filters" role="group" aria-label="Filter projects"></div>
+      <div class="projects-grid" id="projects-grid"></div>
+    </section>
+
+    <!-- EDUCATION -->
+    <section class="section container" id="education">
+      <header class="section-head reveal">
+        <span class="section-num">05</span>
+        <h2 data-i18n="nav_education"></h2>
+      </header>
+      <div class="edu-grid">
+        <div class="reveal">
+          <h3 class="sub-title" data-i18n="edu_title"></h3>
+          <ul class="edu-list" id="edu-list"></ul>
+        </div>
+        <div class="reveal">
+          <h3 class="sub-title" data-i18n="cert_title"></h3>
+          <ul class="edu-list" id="cert-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="section container" id="contact">
+      <div class="contact-card reveal">
+        <span class="section-num">06</span>
+        <h2 class="contact-title" data-i18n="contact_title"></h2>
+        <p class="contact-sub" data-i18n="contact_sub"></p>
+        <div class="contact-actions">
+          <a class="btn btn-primary btn-lg" id="contact-email" href="#">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>
+            <span data-bind="email"></span>
+          </a>
+          <button type="button" class="btn btn-ghost" id="copy-email">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
+            <span data-i18n="copy"></span>
+          </button>
+        </div>
+        <ul class="socials socials-center" id="contact-socials"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>© <span id="year"></span> <span data-bind="name"></span></p>
+      <a href="#top" class="to-top" id="to-top"><span data-i18n="to_top"></span> ↑</a>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/main.js"></script>
+</body>
+</html>
