@@ -142,7 +142,26 @@
 .adm-icon-sm.del:hover { background: hsl(0 80% 75%); color: #300; }
 
 .photo-preview-row { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-.photo-thumb { width: 52px; height: 52px; border-radius: 12px; border: 2px solid var(--ol); object-fit: cover; background: var(--bg-2); }
+.photo-preview-row .adm-input { flex: 1; min-width: 180px; }
+.photo-thumb { width: 52px; height: 52px; border-radius: 12px; border: 2px solid var(--ol); object-fit: cover; background: var(--bg-2); flex: none; }
+.img-deck { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: .55rem; margin-top: .5rem; }
+.img-deck-item { display: grid; gap: .3rem; padding: .4rem; border-radius: var(--r-sm); background: var(--card); border: 2px solid var(--ol); text-align: center; }
+.img-deck-item.is-cover { border-color: var(--a1); box-shadow: 0 0 0 2px var(--a1); }
+.img-deck-item img { width: 100%; height: 64px; object-fit: cover; border-radius: 8px; background: var(--bg-2); }
+.img-deck-actions { display: flex; justify-content: center; gap: .22rem; flex-wrap: wrap; }
+.img-deck-actions button { min-width: 24px; height: 24px; padding: 0 .35rem; border-radius: 6px; border: 1.5px solid var(--ol); background: var(--bg); font-size: .72rem; font-weight: 600; cursor: pointer; }
+.img-deck-actions button:hover { background: var(--a3); color: var(--on-a); }
+.img-deck-actions button.del:hover { background: hsl(0 80% 75%); color: #300; }
+.img-cover-pill { font-size: .68rem; font-weight: 700; color: var(--on-a); background: var(--a2); border-radius: 999px; padding: .08rem .4rem; border: 1px solid var(--ol); }
+.preset-box { margin-top: .45rem; }
+.preset-label { font-size: .78rem; color: var(--ink-3); font-weight: 600; display: block; margin-bottom: .3rem; }
+.preset-bar { display: flex; gap: .35rem; flex-wrap: wrap; }
+.preset-btn { padding: 2px; border-radius: 8px; border: 2px solid var(--ol); background: var(--card); cursor: pointer; width: 42px; height: 42px; overflow: hidden; display: grid; place-items: center; transition: transform .18s var(--spring); }
+.preset-btn:hover { transform: scale(1.1); border-color: var(--a1); }
+.preset-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
+.auth-local-box { margin-top: 1.15rem; padding-top: .95rem; border-top: 2px dashed var(--ol); display: grid; gap: .5rem; }
+.auth-local-box p { font-size: .84rem; color: var(--ink-2); margin: 0; }
+.admin-banner.is-local { background: var(--a3); }
 
 /* Security Posture & Revision List */
 .posture-list { display: grid; gap: .55rem; margin-bottom: 1rem; }

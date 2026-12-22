@@ -249,7 +249,7 @@
       `FN:${clean(t(P.name))}`,
       `N:${clean(t(P.name))};;;;`,
       `TITLE:${clean(t(P.role))}`,
-      `ORG:${clean(lang === "en" ? "Office of Veterinary Public Health" : "สำนักงานสัตวแพทย์สาธารณสุข")}`,
+      `ORG:${clean(t(P.experience?.[0]?.org) || (lang === "en" ? "Office of Veterinary Public Health" : "สำนักงานสัตวแพทย์สาธารณสุข"))}`,
       P.contact?.phone ? `TEL;TYPE=CELL:${clean(P.contact.phone)}` : "",
       P.contact?.email ? `EMAIL;TYPE=INTERNET:${clean(P.contact.email)}` : "",
       P.contact?.location ? `ADR;TYPE=HOME:;;${clean(t(P.contact.location))};;;;` : "",
@@ -285,9 +285,9 @@
     $("#bc-line").textContent = P.contact?.line || "-";
 
     const av = $("#bc-avatar");
-    if (P.photo) {
+    if (P.photo && Sec.safeImgUrl(P.photo)) {
       av.hidden = false;
-      av.innerHTML = `<img src="${esc(Sec.safeUrl(P.photo))}" alt="${esc(t(P.name))}">`;
+      av.innerHTML = `<img src="${esc(Sec.safeImgUrl(P.photo))}" alt="${esc(t(P.name))}">`;
     } else {
       av.hidden = true;
     }
@@ -366,14 +366,14 @@
     avBg.addColorStop(1, "#1867b8");
     ctx.fillStyle = avBg;
     ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
-    if (P.photo) {
+    if (P.photo && Sec.safeImgUrl(P.photo)) {
       try {
         const img = await new Promise((res, rej) => {
           const im = new Image();
           im.crossOrigin = "anonymous";
           im.onload = () => res(im);
           im.onerror = rej;
-          im.src = Sec.safeUrl(P.photo);
+          im.src = Sec.safeImgUrl(P.photo);
         });
         ctx.drawImage(img, avCx - avR, avCy - avR, avR * 2, avR * 2);
       } catch (e) {}
@@ -394,12 +394,13 @@
     drawSideHeading(lang === "en" ? "CONTACT" : "ช่องทางติดต่อ");
     ctx.fillStyle = "#f4efe4";
     ctx.font = "17px Prompt, sans-serif";
+    const siteLabel = `${location.host}${location.pathname}`.replace(/\/$/, "");
     const contactRows = [
       P.contact?.email && `✉ ${P.contact.email}`,
       P.contact?.phone && `☎ ${P.contact.phone}`,
       P.contact?.line && `💬 LINE: ${P.contact.line}`,
       t(P.contact?.location) && `📍 ${t(P.contact.location)}`,
-      `🌐 somrakacer45511-ai.github.io/proflies`,
+      `🌐 ${siteLabel || "somrakacer45511-ai.github.io/proflies"}`,
     ].filter(Boolean);
     for (const row of contactRows) {
       for (const ln of wrapLines(ctx, row, sideW - 72)) {

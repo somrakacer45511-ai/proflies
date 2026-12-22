@@ -237,7 +237,12 @@ window.DEFAULT_PROFILE = {
   projects: [
     {
       emoji: "🐾",
-      image: "",
+      image: "assets/img/showcase-it.svg",
+      images: [
+        "assets/img/showcase-it.svg",
+        "assets/img/sticker-laptop.webp",
+        "assets/img/avatar.webp",
+      ],
       title: { th: "เว็บไซต์โปรไฟล์ & ระบบแก้ไขข้อมูล (proflies)", en: "Personal Profile & GitHub CMS (proflies)" },
       desc: {
         th: "เว็บโปรไฟล์สองภาษาสไตล์หมา-แมวและโหมดทางการ พร้อมระบบล็อกอิน GitHub เข้ารหัส AES-256-GCM นามบัตร QR/vCard และส่งออกเรซูเม่ PNG/PDF",
@@ -253,6 +258,11 @@ window.DEFAULT_PROFILE = {
   gallery: [
     {
       image: "assets/img/showcase-it.svg",
+      images: [
+        "assets/img/showcase-it.svg",
+        "assets/img/sticker-repair.webp",
+        "assets/img/sticker-laptop.webp",
+      ],
       tag: { th: "ไอที · เว็บ · AI", en: "IT · Web · AI" },
       title: { th: "ดูแลระบบคอมพิวเตอร์ เว็บไซต์ และเครื่องมือ AI", en: "IT Systems, PR Web & Modern AI Workflows" },
       caption: {
@@ -262,6 +272,10 @@ window.DEFAULT_PROFILE = {
     },
     {
       image: "assets/img/showcase-camera.svg",
+      images: [
+        "assets/img/showcase-camera.svg",
+        "assets/img/sticker-tech.webp",
+      ],
       tag: { th: "ถ่ายภาพ & วิดีโอ", en: "Photo & Video" },
       title: { th: "ถ่ายภาพ ถือกล้อง ตัดต่อคลิป และเจนภาพสื่อ PR", en: "Event Photography, Camera & Short Video PR" },
       caption: {
@@ -271,6 +285,10 @@ window.DEFAULT_PROFILE = {
     },
     {
       image: "assets/img/showcase-vet.svg",
+      images: [
+        "assets/img/showcase-vet.svg",
+        "assets/img/sticker-happy.webp",
+      ],
       tag: { th: "สัตวแพทย์สาธารณสุข", en: "Veterinary Care" },
       title: { th: "สนับสนุนงานสัตวแพทย์ฯ และดูแลน้องหมาน้องแมว", en: "Veterinary Public Health & Companion Pet Care" },
       caption: {
@@ -280,6 +298,10 @@ window.DEFAULT_PROFILE = {
     },
     {
       image: "assets/img/showcase-field.svg",
+      images: [
+        "assets/img/showcase-field.svg",
+        "assets/img/sticker-thumbsup.webp",
+      ],
       tag: { th: "งานภาคสนาม", en: "Field Ready" },
       title: { th: "จัดห้องประชุม ดูแลความปลอดภัย และออกต่างจังหวัด", en: "Event Setup, Safety & Upcountry Assignments" },
       caption: {
@@ -405,7 +427,14 @@ window.UI = {
       { src: "assets/img/sticker-tea.webp", tag: "🧋 พักจิบชานมเติมพลัง · (6/7)", toast: "💖 เติมความสดชื่นแล้วลุยงานต่อได้ทั้งวัน!" },
       { src: "assets/img/sticker-happy.webp", tag: "👋 ยินดีที่ได้รู้จักครับ · (7/7)", toast: "🎉 ทักทายหรือชวนร่วมงานได้ตลอดเลยนะครับ!" },
     ],
-    gallery_title: "📷 แกลเลอรีงานไอที ถ่ายภาพ และภาคสนาม (อัปโหลดรูปจริงเพิ่มเติมได้ในหน้า Admin)",
+    gallery_title: "📷 แกลเลอรีงานไอที ถ่ายภาพ และภาคสนาม",
+    shuffle_covers: "สลับภาพทั้งหมด",
+    covers_shuffled: "สลับมุมภาพผลงานเรียบร้อยแล้ว ✨",
+    img_prev: "ภาพก่อนหน้า",
+    img_next: "ภาพถัดไป",
+    img_hint_switch: "คลิก ‹ › หรือเปิดดูเพื่อสลับภาพ",
+    quick_edit_hint: "แก้ไขภาพ/ข้อมูลได้ใน Admin",
+    fact_copied: "คัดลอก {label} แล้ว ✓",
     sound: "เสียง",
     admin_btn: "ผู้ดูแลระบบ",
     admin_unlocked: "แก้ไขข้อมูล",
@@ -508,7 +537,14 @@ window.UI = {
       { src: "assets/img/sticker-tea.webp", tag: "🧋 Boba Recharge Break · (6/7)", toast: "💖 Iced boba break — recharged and ready to build!" },
       { src: "assets/img/sticker-happy.webp", tag: "👋 Nice to Meet You · (7/7)", toast: "🎉 Happy to connect and collaborate anytime!" },
     ],
-    gallery_title: "📷 IT, Photography & Fieldwork Showcase (upload real photos anytime in Admin)",
+    gallery_title: "📷 IT, Photography & Fieldwork Showcase",
+    shuffle_covers: "Switch all images",
+    covers_shuffled: "Switched showcase images ✨",
+    img_prev: "Previous image",
+    img_next: "Next image",
+    img_hint_switch: "Tap ‹ › or open to switch images",
+    quick_edit_hint: "Edit images & info in Admin",
+    fact_copied: "Copied {label} ✓",
     sound: "Sound",
     admin_btn: "Admin",
     admin_unlocked: "Edit Profile",

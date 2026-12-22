@@ -251,6 +251,26 @@
     };
   }
 
+  async function uploadDataUrlAsset(dataUrl, prefix = "img") {
+    if (!activeToken) throw new Error("NOT_AUTHENTICATED");
+    const m = /^data:image\/(webp|png|jpeg);base64,([A-Za-z0-9+/=]+)$/i.exec(String(dataUrl || ""));
+    if (!m) throw new Error("INVALID_IMAGE_DATA");
+    const ext = m[1].toLowerCase() === "jpeg" ? "jpg" : m[1].toLowerCase();
+    const safePrefix = String(prefix || "img").replace(/[^a-z0-9_-]/gi, "").toLowerCase() || "img";
+    const relPath = `assets/img/${safePrefix}-${Date.now()}-${Math.floor(Math.random() * 1000)}.${ext}`;
+    const res = await apiFetch(`/repos/${CFG.owner}/${CFG.repo}/contents/${relPath}`, {
+      method: "PUT",
+      body: JSON.stringify({
+        message: `Upload ${safePrefix} image via Studio`,
+        content: m[2],
+        branch: CFG.branch,
+      }),
+    });
+    if (res.status === 401) { lockSession("expired"); throw new Error("BAD_CREDENTIALS"); }
+    if (!res.ok) throw new Error(res.data?.message || `UPLOAD_FAILED_${res.status}`);
+    return { path: relPath, previewDataUrl: dataUrl };
+  }
+
   /* ---------- Revisions & Pages Build Status ---------- */
   async function fetchCommitHistory(limit = 12) {
     if (!activeToken) throw new Error("NOT_AUTHENTICATED");
@@ -326,6 +346,7 @@
     fetchLiveProfileFromApi,
     commitProfile,
     uploadImageAsset,
+    uploadDataUrlAsset,
     fetchCommitHistory,
     fetchProfileAtCommit,
     fetchPagesBuildStatus,

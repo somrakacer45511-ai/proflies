@@ -23,6 +23,8 @@
       "'": "&#39;",
     }[c]));
 
+  const DATA_IMG_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{16,450000}$/i;
+
   function safeUrl(u) {
     const raw = String(u ?? "").trim().replace(/[\u0000-\u001F\u007F]/g, "");
     if (!raw) return "";
@@ -35,6 +37,24 @@
     if (!raw) return "";
     if (/^(https?:\/\/|mailto:|tel:|assets\/|\.\/|\/(?!\/))/i.test(raw)) return raw;
     return "";
+  }
+
+  function safeImgUrl(u) {
+    const raw = String(u ?? "").trim().replace(/[\u0000-\u001F\u007F]/g, "");
+    if (!raw) return "";
+    if (/^(https?:\/\/|assets\/|\.\/|\/(?!\/))/i.test(raw) || DATA_IMG_RE.test(raw)) return raw;
+    return "";
+  }
+
+  function cleanImages(arr, primary) {
+    const out = [];
+    const push = (x) => {
+      const url = safeImgUrl(x);
+      if (url && !out.includes(url)) out.push(url);
+    };
+    if (primary) push(primary);
+    if (Array.isArray(arr)) arr.slice(0, 8).forEach(push);
+    return out.slice(0, 8);
   }
 
   const str = (v, max = 300) => String(v ?? "").trim().slice(0, max);
@@ -65,8 +85,8 @@
       name: typeof src.name === "object" ? bi(src.name, 120) : str(src.name ?? d.name, 120) || "somrakacer45511-ai",
       role: bi(src.role ?? d.role, 160),
       tagline: bi(src.tagline ?? d.tagline, 300),
-      photo: safeInputUrl(src.photo),
-      altPhoto: safeInputUrl(src.altPhoto),
+      photo: safeImgUrl(src.photo),
+      altPhoto: safeImgUrl(src.altPhoto),
       cvUrl: safeInputUrl(src.cvUrl),
       available: src.available !== false,
       defaultPet: src.defaultPet === "dog" ? "dog" : "cat",
@@ -136,25 +156,35 @@
           })).filter((g) => g.items.length)
         : [],
       projects: Array.isArray(src.projects)
-        ? src.projects.slice(0, 30).map((p) => ({
-            emoji: str(p?.emoji || "🐾", 8),
-            image: safeInputUrl(p?.image),
-            title: bi(p?.title, 160),
-            desc: bi(p?.desc, 600),
-            year: str(p?.year, 16),
-            category: str(p?.category, 40),
-            tags: Array.isArray(p?.tags) ? p.tags.slice(0, 12).map((g) => str(g, 40)).filter(Boolean) : [],
-            url: safeInputUrl(p?.url),
-            repo: safeInputUrl(p?.repo),
-          })).filter((p) => p.title.th || p.title.en)
+        ? src.projects.slice(0, 30).map((p) => {
+            const image = safeImgUrl(p?.image);
+            const images = cleanImages(p?.images, image);
+            return {
+              emoji: str(p?.emoji || "🐾", 8),
+              image: image || images[0] || "",
+              images,
+              title: bi(p?.title, 160),
+              desc: bi(p?.desc, 600),
+              year: str(p?.year, 16),
+              category: str(p?.category, 40),
+              tags: Array.isArray(p?.tags) ? p.tags.slice(0, 12).map((g) => str(g, 40)).filter(Boolean) : [],
+              url: safeInputUrl(p?.url),
+              repo: safeInputUrl(p?.repo),
+            };
+          }).filter((p) => p.title.th || p.title.en)
         : [],
       gallery: Array.isArray(src.gallery)
-        ? src.gallery.slice(0, 12).map((g) => ({
-            image: safeInputUrl(g?.image),
-            tag: bi(g?.tag, 50),
-            title: bi(g?.title, 140),
-            caption: bi(g?.caption, 400),
-          })).filter((g) => g.image || g.title.th || g.title.en)
+        ? src.gallery.slice(0, 12).map((g) => {
+            const image = safeImgUrl(g?.image);
+            const images = cleanImages(g?.images, image);
+            return {
+              image: image || images[0] || "",
+              images,
+              tag: bi(g?.tag, 50),
+              title: bi(g?.title, 140),
+              caption: bi(g?.caption, 400),
+            };
+          }).filter((g) => g.image || g.images.length || g.title.th || g.title.en)
         : [],
       posts: Array.isArray(src.posts)
         ? src.posts.slice(0, 30).map((p) => ({
@@ -179,7 +209,7 @@
             school: bi(c?.school, 180),
           })).filter((c) => c.degree.th || c.degree.en)
         : [],
-      updatedAt: str(src.updatedAt || new Date().toISOString(), 40),
+      updatedAt: str(src.updatedAt || "", 40),
     };
     return clean;
   }
@@ -315,7 +345,9 @@
     return { level: 3, label: { th: "แข็งแกร่งมาก", en: "Strong" } };
   }
 
-  /* ---------- Draft Storage ---------- */
+  const LOCAL_KEY = "proflies_local_profile_v1";
+
+  /* ---------- Draft & Local Override Storage ---------- */
   function saveDraft(profileObj) {
     try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(profileObj)); } catch (e) {}
   }
@@ -327,6 +359,28 @@
   }
   function clearDraft() {
     try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
+  }
+  function hasLocalProfile() {
+    try { return Boolean(localStorage.getItem(LOCAL_KEY)); } catch (e) { return false; }
+  }
+  function saveLocalProfile(profileObj) {
+    try {
+      const clean = validateProfile(profileObj);
+      const json = JSON.stringify(clean);
+      localStorage.setItem(LOCAL_KEY, json);
+      return { ok: true, bytes: json.length };
+    } catch (e) {
+      return { ok: false, error: "STORAGE_FULL" };
+    }
+  }
+  function loadLocalProfile() {
+    try {
+      const s = localStorage.getItem(LOCAL_KEY);
+      return s ? validateProfile(JSON.parse(s)) : null;
+    } catch (e) { return null; }
+  }
+  function clearLocalProfile() {
+    try { localStorage.removeItem(LOCAL_KEY); } catch (e) {}
   }
 
   /* ---------- EXIF-Stripping Image Processor ---------- */
@@ -426,6 +480,8 @@
     esc,
     safeUrl,
     safeInputUrl,
+    safeImgUrl,
+    cleanImages,
     validateProfile,
     hasCrypto,
     hasVault,
@@ -439,6 +495,10 @@
     saveDraft,
     loadDraft,
     clearDraft,
+    hasLocalProfile,
+    saveLocalProfile,
+    loadLocalProfile,
+    clearLocalProfile,
     processImageFile,
     getPosture,
   };

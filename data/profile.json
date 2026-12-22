@@ -242,7 +242,12 @@
   "projects": [
     {
       "emoji": "🐾",
-      "image": "",
+      "image": "assets/img/showcase-it.svg",
+      "images": [
+        "assets/img/showcase-it.svg",
+        "assets/img/sticker-laptop.webp",
+        "assets/img/avatar.webp"
+      ],
       "title": { "th": "เว็บไซต์โปรไฟล์ & ระบบแก้ไขข้อมูล (proflies)", "en": "Personal Profile & GitHub CMS (proflies)" },
       "desc": {
         "th": "เว็บโปรไฟล์สองภาษาสไตล์หมา-แมวและโหมดทางการ พร้อมระบบล็อกอิน GitHub เข้ารหัส AES-256-GCM นามบัตร QR/vCard และส่งออกเรซูเม่ PNG/PDF",
@@ -258,6 +263,11 @@
   "gallery": [
     {
       "image": "assets/img/showcase-it.svg",
+      "images": [
+        "assets/img/showcase-it.svg",
+        "assets/img/sticker-repair.webp",
+        "assets/img/sticker-laptop.webp"
+      ],
       "tag": { "th": "ไอที · เว็บ · AI", "en": "IT · Web · AI" },
       "title": { "th": "ดูแลระบบคอมพิวเตอร์ เว็บไซต์ และเครื่องมือ AI", "en": "IT Systems, PR Web & Modern AI Workflows" },
       "caption": {
@@ -267,6 +277,10 @@
     },
     {
       "image": "assets/img/showcase-camera.svg",
+      "images": [
+        "assets/img/showcase-camera.svg",
+        "assets/img/sticker-tech.webp"
+      ],
       "tag": { "th": "ถ่ายภาพ & วิดีโอ", "en": "Photo & Video" },
       "title": { "th": "ถ่ายภาพ ถือกล้อง ตัดต่อคลิป และเจนภาพสื่อ PR", "en": "Event Photography, Camera & Short Video PR" },
       "caption": {
@@ -276,6 +290,10 @@
     },
     {
       "image": "assets/img/showcase-vet.svg",
+      "images": [
+        "assets/img/showcase-vet.svg",
+        "assets/img/sticker-happy.webp"
+      ],
       "tag": { "th": "สัตวแพทย์สาธารณสุข", "en": "Veterinary Care" },
       "title": { "th": "สนับสนุนงานสัตวแพทย์ฯ และดูแลน้องหมาน้องแมว", "en": "Veterinary Public Health & Companion Pet Care" },
       "caption": {
@@ -285,6 +303,10 @@
     },
     {
       "image": "assets/img/showcase-field.svg",
+      "images": [
+        "assets/img/showcase-field.svg",
+        "assets/img/sticker-thumbsup.webp"
+      ],
       "tag": { "th": "งานภาคสนาม", "en": "Field Ready" },
       "title": { "th": "จัดห้องประชุม ดูแลความปลอดภัย และออกต่างจังหวัด", "en": "Event Setup, Safety & Upcountry Assignments" },
       "caption": {

@@ -23,12 +23,27 @@
   let portraitMood = parseInt(store.get("portraitMood", "0"), 10) || 0;
   let useAltPhoto = false;
   let stickerIdx = 0;
+  let projSlideIdx = new Map();
+  let galSlideIdx = new Map();
+  let activeProjectIdx = -1;
+  let activeGalleryIdx = -1;
   const tempImageCache = new Map(); // Instant preview before GitHub Pages rebuilds
 
   /* ---------- helpers ---------- */
   const esc = Sec.esc;
   const safeUrl = Sec.safeUrl;
-  const resolveImg = (src) => tempImageCache.get(src) || safeUrl(src);
+  const resolveImg = (src) => tempImageCache.get(src) || Sec.safeImgUrl(src);
+  const getMediaList = (item) => {
+    const out = [];
+    const add = (x) => {
+      const s = String(x || "").trim();
+      if (s && resolveImg(s) && !out.includes(s)) out.push(s);
+    };
+    if (item?.image) add(item.image);
+    if (Array.isArray(item?.images)) item.images.forEach(add);
+    return out;
+  };
+  const isContainAsset = (src) => /sticker|avatar/i.test(String(src || ""));
   const t = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v[lang] ?? v.th ?? v.en ?? "" : v ?? "");
   const ui = (k) => { const v = (UI[lang] && UI[lang][k]) ?? (UI.th && UI.th[k]); return v ?? ""; };
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -149,7 +164,7 @@
     const fb = $("#hero-float-badges");
     if (P.photo) {
       const src = resolveImg(P.photo);
-      const heroObj = getOwnerHeroSrc();
+      const formalHeroObj = getOwnerHeroSrc(false);
       if (bm) {
         bm.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
         const bImg = $("img", bm);
@@ -157,7 +172,7 @@
       }
       if (fp) {
         fp.hidden = false;
-        fp.innerHTML = `${renderOwnerRingMarkup(heroObj, "formal-portrait-ring")}<span class="fp-owner-pill">${esc(ui("owner_pill"))}</span>`;
+        fp.innerHTML = `${renderOwnerRingMarkup(formalHeroObj, "formal-portrait-ring")}<span class="fp-owner-pill">${esc(ui("owner_pill"))}</span>`;
       }
       if (ha) {
         ha.hidden = false;
@@ -328,6 +343,17 @@
     $$("#skills-grid .bar span[data-w]").forEach((el) => el.style.setProperty("--w", el.dataset.w));
   }
 
+  function renderMediaControls(imgs, curIdx, scope, idx) {
+    if (imgs.length < 2) return "";
+    return `
+      <span class="media-counter" aria-hidden="true">${curIdx + 1}/${imgs.length}</span>
+      <button type="button" class="media-nav media-prev" data-media-scope="${scope}" data-media-idx="${idx}" data-media-dir="-1" aria-label="${esc(ui("img_prev"))}">‹</button>
+      <button type="button" class="media-nav media-next" data-media-scope="${scope}" data-media-idx="${idx}" data-media-dir="1" aria-label="${esc(ui("img_next"))}">›</button>
+      <div class="media-dots" role="tablist" aria-label="Images">
+        ${imgs.map((_, d) => `<button type="button" class="media-dot${d === curIdx ? " is-active" : ""}" data-media-scope="${scope}" data-media-idx="${idx}" data-media-go="${d}" aria-label="${d + 1}/${imgs.length}" aria-selected="${d === curIdx}"></button>`).join("")}
+      </div>`;
+  }
+
   function renderProjects() {
     const list = P.projects || [];
     const gal = P.gallery || [];
@@ -342,8 +368,12 @@
     $("#projects-grid").hidden = !list.length;
     $("#projects-grid").innerHTML = list.map((p, i) => {
       const title = t(p.title);
-      const cover = p.image
-        ? `<img src="${esc(resolveImg(p.image))}" alt="${esc(title)}" loading="lazy">`
+      const imgs = getMediaList(p);
+      const cur = imgs.length ? ((projSlideIdx.get(i) || 0) % imgs.length + imgs.length) % imgs.length : 0;
+      projSlideIdx.set(i, cur);
+      const activeSrc = imgs[cur] || "";
+      const cover = activeSrc
+        ? `<img class="media-img${isContainAsset(activeSrc) ? " is-contain" : ""}" src="${esc(resolveImg(activeSrc))}" alt="${esc(title)}" loading="lazy">${renderMediaControls(imgs, cur, "proj", i)}`
         : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`;
       const links = [
         p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
@@ -352,7 +382,7 @@
       ].filter(Boolean);
       const hidden = filter !== "__all" && p.category !== filter;
       return `<article class="project tilt reveal${hidden ? " is-hidden" : ""}" data-category="${esc(p.category || "")}" data-project-idx="${i}" data-d="${((i % 3) * 0.08).toFixed(2)}">
-        <div class="project-cover">${cover}</div>
+        <div class="project-cover${activeSrc && isContainAsset(activeSrc) ? " is-contain-wrap" : ""}">${cover}</div>
         <div class="project-body">
           <p class="project-meta">${[p.year, p.category].filter(Boolean).map(esc).join(" · ")}</p>
           <h3>${esc(title)}</h3><p>${esc(t(p.desc))}</p>
@@ -362,26 +392,67 @@
     }).join("");
     applyDelays($("#projects-grid"));
 
-    const gh = $("#gallery-heading"), gg = $("#gallery-grid");
-    if (gh && gg) {
-      gh.hidden = !gal.length;
+    const gb = $("#gallery-bar"), gg = $("#gallery-grid"), shuf = $("#gallery-shuffle");
+    const hasMulti = [...list, ...gal].some((x) => getMediaList(x).length > 1);
+    if (shuf) shuf.hidden = !hasMulti;
+    if (gb && gg) {
+      gb.hidden = !gal.length;
       gg.hidden = !gal.length;
       gg.innerHTML = gal.map((g, i) => {
         const title = t(g.title);
         const tag = t(g.tag);
-        return `<button type="button" class="gallery-card tilt reveal" data-gallery-idx="${i}" data-d="${((i % 2) * 0.08).toFixed(2)}">
-          <div class="gallery-media">
+        const imgs = getMediaList(g);
+        const cur = imgs.length ? ((galSlideIdx.get(i) || 0) % imgs.length + imgs.length) % imgs.length : 0;
+        galSlideIdx.set(i, cur);
+        const activeSrc = imgs[cur] || "";
+        return `<article class="gallery-card tilt reveal" role="button" tabindex="0" data-gallery-idx="${i}" data-d="${((i % 2) * 0.08).toFixed(2)}" aria-label="${esc(title)}">
+          <div class="gallery-media${activeSrc && isContainAsset(activeSrc) ? " is-contain-wrap" : ""}">
             ${tag ? `<span class="gallery-tag">${esc(tag)}</span>` : ""}
-            ${g.image ? `<img src="${esc(resolveImg(g.image))}" alt="${esc(title)}" loading="lazy">` : ""}
+            ${activeSrc ? `<img class="media-img${isContainAsset(activeSrc) ? " is-contain" : ""}" src="${esc(resolveImg(activeSrc))}" alt="${esc(title)}" loading="lazy">` : ""}
+            ${renderMediaControls(imgs, cur, "gal", i)}
           </div>
           <div class="gallery-body">
             <h4>${esc(title)}</h4>
             ${t(g.caption) ? `<p>${esc(t(g.caption))}</p>` : ""}
           </div>
-        </button>`;
+        </article>`;
       }).join("");
       applyDelays(gg);
     }
+  }
+
+  function updateCardSlide(scope, idx, nextSlide, withPop = true) {
+    const arr = scope === "proj" ? P.projects || [] : P.gallery || [];
+    const item = arr[idx];
+    if (!item) return;
+    const imgs = getMediaList(item);
+    if (!imgs.length) return;
+    const clean = ((nextSlide % imgs.length) + imgs.length) % imgs.length;
+    if (scope === "proj") projSlideIdx.set(idx, clean);
+    else galSlideIdx.set(idx, clean);
+
+    const card = $(scope === "proj" ? `#projects-grid .project[data-project-idx="${idx}"]` : `#gallery-grid .gallery-card[data-gallery-idx="${idx}"]`);
+    if (!card) return;
+    const wrap = $(scope === "proj" ? ".project-cover" : ".gallery-media", card);
+    const im = $("img.media-img", wrap || card);
+    const src = imgs[clean];
+    const contain = isContainAsset(src);
+    if (wrap) wrap.classList.toggle("is-contain-wrap", contain);
+    if (im) {
+      im.classList.toggle("is-contain", contain);
+      im.src = resolveImg(src);
+      if (withPop) {
+        im.classList.remove("is-swapping");
+        void im.offsetWidth;
+        im.classList.add("is-swapping");
+      }
+    }
+    const cnt = $(".media-counter", card);
+    if (cnt) cnt.textContent = `${clean + 1}/${imgs.length}`;
+    $$(".media-dot", card).forEach((dot, d) => {
+      dot.classList.toggle("is-active", d === clean);
+      dot.setAttribute("aria-selected", String(d === clean));
+    });
   }
 
   function renderNotes() {
@@ -444,13 +515,42 @@
   }
 
   /* ---------- modals ---------- */
+  function renderModalMedia(container, imgs, curIdx, title, scope, idx, fallbackEmoji = "") {
+    if (!container) return;
+    if (!imgs.length) {
+      container.classList.remove("has-thumbs", "is-contain-wrap");
+      container.innerHTML = fallbackEmoji ? `<span class="cover-emoji">${esc(fallbackEmoji)}</span>` : "";
+      return;
+    }
+    const clean = ((curIdx % imgs.length) + imgs.length) % imgs.length;
+    const activeSrc = imgs[clean];
+    const contain = isContainAsset(activeSrc);
+    container.classList.toggle("has-thumbs", imgs.length > 1);
+    container.classList.toggle("is-contain-wrap", contain);
+    container.innerHTML = `
+      <div class="modal-stage">
+        <img class="modal-main-img${contain ? " is-contain" : ""}" src="${esc(resolveImg(activeSrc))}" alt="${esc(title)}">
+        ${imgs.length > 1 ? `
+          <span class="media-counter" aria-hidden="true">${clean + 1}/${imgs.length}</span>
+          <button type="button" class="media-nav media-prev" data-modal-scope="${scope}" data-modal-idx="${idx}" data-modal-dir="-1" aria-label="${esc(ui("img_prev"))}">‹</button>
+          <button type="button" class="media-nav media-next" data-modal-scope="${scope}" data-modal-idx="${idx}" data-modal-dir="1" aria-label="${esc(ui("img_next"))}">›</button>
+        ` : ""}
+      </div>
+      ${imgs.length > 1 ? `
+        <div class="modal-thumbs" role="tablist" aria-label="Thumbnails">
+          ${imgs.map((src, ti) => `<button type="button" class="modal-thumb${ti === clean ? " is-active" : ""}" data-modal-scope="${scope}" data-modal-idx="${idx}" data-modal-go="${ti}" aria-label="${ti + 1}/${imgs.length}" aria-selected="${ti === clean}"><img src="${esc(resolveImg(src))}" alt="" /></button>`).join("")}
+        </div>
+      ` : ""}`;
+  }
+
   function openProjectModal(idx) {
     const p = (P.projects || [])[idx];
     if (!p) return;
+    activeProjectIdx = idx;
     const title = t(p.title);
-    $("#pm-cover").innerHTML = p.image
-      ? `<img src="${esc(resolveImg(p.image))}" alt="${esc(title)}">`
-      : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`;
+    const imgs = getMediaList(p);
+    const cur = projSlideIdx.get(idx) || 0;
+    renderModalMedia($("#pm-cover"), imgs, cur, title, "proj", idx, p.emoji || "🐾");
     $("#pm-meta").textContent = [p.year, p.category].filter(Boolean).join(" · ");
     $("#pm-title").textContent = title;
     $("#pm-desc").textContent = t(p.desc);
@@ -462,7 +562,7 @@
     $("#project-modal").hidden = false;
     $("#pm-close").focus();
   }
-  function closeProjectModal() { $("#project-modal").hidden = true; }
+  function closeProjectModal() { $("#project-modal").hidden = true; activeProjectIdx = -1; }
 
   function openNoteModal(idx) {
     const p = (P.posts || [])[idx];
@@ -478,16 +578,37 @@
   function openGalleryModal(idx) {
     const g = (P.gallery || [])[idx];
     if (!g) return;
+    activeGalleryIdx = idx;
     const title = t(g.title);
-    const media = $("#gm-media");
-    if (media) media.innerHTML = g.image ? `<img src="${esc(resolveImg(g.image))}" alt="${esc(title)}">` : "";
+    const imgs = getMediaList(g);
+    const cur = galSlideIdx.get(idx) || 0;
+    renderModalMedia($("#gm-media"), imgs, cur, title, "gal", idx, "");
     $("#gm-tag").textContent = t(g.tag) || "";
     $("#gm-title").textContent = title;
     $("#gm-caption").textContent = t(g.caption) || "";
     $("#gallery-modal").hidden = false;
     $("#gm-close").focus();
   }
-  function closeGalleryModal() { const m = $("#gallery-modal"); if (m) m.hidden = true; }
+  function closeGalleryModal() { const m = $("#gallery-modal"); if (m) m.hidden = true; activeGalleryIdx = -1; }
+
+  function stepModalMedia(scope, idx, targetSlide) {
+    const arr = scope === "proj" ? P.projects || [] : P.gallery || [];
+    const item = arr[idx];
+    if (!item) return;
+    const imgs = getMediaList(item);
+    if (!imgs.length) return;
+    const clean = ((targetSlide % imgs.length) + imgs.length) % imgs.length;
+    updateCardSlide(scope, idx, clean, true);
+    renderModalMedia(
+      scope === "proj" ? $("#pm-cover") : $("#gm-media"),
+      imgs,
+      clean,
+      t(item.title),
+      scope,
+      idx,
+      scope === "proj" ? item.emoji || "🐾" : ""
+    );
+  }
 
   /* ---------- mascot behaviour ---------- */
   let lastLine = -1;
@@ -783,8 +904,22 @@
   }
 
   /* ---------- load live profile JSON ---------- */
-  async function loadProfileFromStore() {
+  async function loadProfileFromStore(ignoreLocal = false) {
     try {
+      const localObj = !ignoreLocal && Sec.loadLocalProfile ? Sec.loadLocalProfile() : null;
+      if (localObj) {
+        P = localObj;
+        window.PROFILE = P;
+        if (!store.get("pet", "") && (P.defaultPet === "dog" || P.defaultPet === "cat")) {
+          pet = P.defaultPet;
+        }
+        if (!store.get("style", "") && (P.defaultStyle === "formal" || P.defaultStyle === "cute")) {
+          root.dataset.style = P.defaultStyle;
+        }
+        renderAll();
+        window.dispatchEvent(new CustomEvent("profile:source", { detail: { local: true } }));
+        return P;
+      }
       const res = await fetch("data/profile.json", { cache: "no-cache" });
       if (res.ok) {
         const json = await res.json();
@@ -799,8 +934,11 @@
           root.dataset.style = P.defaultStyle;
         }
         renderAll();
+        window.dispatchEvent(new CustomEvent("profile:source", { detail: { local: false } }));
+        return P;
       }
     } catch (e) {}
+    return P;
   }
 
   /* ---------- events ---------- */
@@ -910,6 +1048,13 @@
         closeProjectModal();
         closeNoteModal();
         closeGalleryModal();
+      } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+        const dir = e.key === "ArrowRight" ? 1 : -1;
+        if (!$("#project-modal")?.hidden && activeProjectIdx >= 0) {
+          stepModalMedia("proj", activeProjectIdx, (projSlideIdx.get(activeProjectIdx) || 0) + dir);
+        } else if (!$("#gallery-modal")?.hidden && activeGalleryIdx >= 0) {
+          stepModalMedia("gal", activeGalleryIdx, (galSlideIdx.get(activeGalleryIdx) || 0) + dir);
+        }
       }
     });
     document.addEventListener("click", (e) => { if (nav.classList.contains("is-open") && !nav.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(); });
@@ -921,20 +1066,88 @@
       $$("#projects-grid .project").forEach((c) => { const show = filter === "__all" || c.dataset.category === filter; c.classList.toggle("is-hidden", !show); if (show) c.classList.add("is-visible"); });
     });
 
+    const handleCardMediaControl = (e) => {
+      const btn = e.target.closest("[data-media-scope]");
+      if (!btn) return false;
+      e.stopPropagation();
+      e.preventDefault();
+      const scope = btn.dataset.mediaScope;
+      const idx = Number(btn.dataset.mediaIdx);
+      const map = scope === "proj" ? projSlideIdx : galSlideIdx;
+      const target = btn.dataset.mediaGo !== undefined
+        ? Number(btn.dataset.mediaGo)
+        : (map.get(idx) || 0) + Number(btn.dataset.mediaDir || 1);
+      updateCardSlide(scope, idx, target, true);
+      playSound();
+      return true;
+    };
+
+    const handleModalMediaControl = (e) => {
+      const btn = e.target.closest("[data-modal-scope]");
+      if (!btn) return false;
+      e.stopPropagation();
+      e.preventDefault();
+      const scope = btn.dataset.modalScope;
+      const idx = Number(btn.dataset.modalIdx);
+      const map = scope === "proj" ? projSlideIdx : galSlideIdx;
+      const target = btn.dataset.modalGo !== undefined
+        ? Number(btn.dataset.modalGo)
+        : (map.get(idx) || 0) + Number(btn.dataset.modalDir || 1);
+      stepModalMedia(scope, idx, target);
+      playSound();
+      return true;
+    };
+
+    $("#gallery-shuffle")?.addEventListener("click", (e) => {
+      let switched = 0;
+      (P.projects || []).forEach((p, i) => {
+        if (getMediaList(p).length > 1) {
+          updateCardSlide("proj", i, (projSlideIdx.get(i) || 0) + 1, true);
+          switched++;
+        }
+      });
+      (P.gallery || []).forEach((g, i) => {
+        if (getMediaList(g).length > 1) {
+          updateCardSlide("gal", i, (galSlideIdx.get(i) || 0) + 1, true);
+          switched++;
+        }
+      });
+      if (switched) {
+        playSound();
+        toast(ui("covers_shuffled"));
+        burst(e.clientX, e.clientY, ["🔄", "🖼️", "✨", "📷"], 8);
+      }
+    });
+
     $("#projects-grid").addEventListener("click", (e) => {
+      if (handleCardMediaControl(e)) return;
       if (e.target.closest("a")) return;
       const card = e.target.closest("[data-project-idx]");
       if (card) openProjectModal(Number(card.dataset.projectIdx));
     });
     $("#pm-close").addEventListener("click", closeProjectModal);
-    $("#project-modal").addEventListener("click", (e) => { if (e.target === $("#project-modal")) closeProjectModal(); });
+    $("#project-modal").addEventListener("click", (e) => {
+      if (handleModalMediaControl(e)) return;
+      if (e.target === $("#project-modal")) closeProjectModal();
+    });
 
     $("#gallery-grid")?.addEventListener("click", (e) => {
+      if (handleCardMediaControl(e)) return;
       const card = e.target.closest("[data-gallery-idx]");
       if (card) openGalleryModal(Number(card.dataset.galleryIdx));
     });
+    $("#gallery-grid")?.addEventListener("keydown", (e) => {
+      if (e.target.closest("[data-media-scope]")) return;
+      if (e.key === "Enter" || e.key === " ") {
+        const card = e.target.closest("[data-gallery-idx]");
+        if (card) { e.preventDefault(); openGalleryModal(Number(card.dataset.galleryIdx)); }
+      }
+    });
     $("#gm-close")?.addEventListener("click", closeGalleryModal);
-    $("#gallery-modal")?.addEventListener("click", (e) => { if (e.target === $("#gallery-modal")) closeGalleryModal(); });
+    $("#gallery-modal")?.addEventListener("click", (e) => {
+      if (handleModalMediaControl(e)) return;
+      if (e.target === $("#gallery-modal")) closeGalleryModal();
+    });
 
     $("#notes-grid")?.addEventListener("click", (e) => {
       const card = e.target.closest("[data-note-idx]");
@@ -978,7 +1191,7 @@
       renderAll();
     },
     setTempImage: (relPath, dataUrl) => tempImageCache.set(relPath, dataUrl),
-    reloadFromStore: loadProfileFromStore,
+    reloadFromStore: (ignoreLocal = false) => loadProfileFromStore(ignoreLocal),
     toast,
     getLang: () => lang,
   };

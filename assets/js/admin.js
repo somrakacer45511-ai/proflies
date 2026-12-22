@@ -82,6 +82,21 @@
       export_json: "ส่งออกไฟล์สำรอง (.json)",
       import_json: "นำเข้าไฟล์ (.json)",
       change_pin_btn: "บันทึก / เปลี่ยนรหัส PIN Vault",
+      local_mode_btn: "🛠️ ทดลองแก้ไขข้อมูล & เปลี่ยนภาพในเครื่องนี้",
+      local_mode_desc: "บันทึกการเปลี่ยนแปลงไว้ในเบราว์เซอร์นี้เท่านั้น (ไม่กระทบเว็บจริงบน GitHub จนกว่าจะล็อกอินแล้วกดบันทึกขึ้น GitHub)",
+      local_banner: "💾 โหมดแก้ไขบนเครื่องนี้",
+      local_save: "💾 บันทึกลงเครื่องนี้",
+      local_saved_ok: "บันทึกข้อมูลและภาพลงเครื่องนี้แล้ว ✓ (จำค่าข้ามการรีเฟรช)",
+      local_reset: "กลับไปใช้ข้อมูลเว็บจริง",
+      local_storage_full: "พื้นที่เก็บข้อมูลเบราว์เซอร์เต็ม กรุณาลดจำนวนภาพหรือล็อกอิน GitHub",
+      sync_github_btn: "เข้าสู่ระบบ GitHub เพื่อเผยแพร่",
+      preset_pick: "เลือกด่วนจากคลังภาพในเว็บ:",
+      set_cover: "ตั้งเป็นปก",
+      cover_badge: "ภาพปก",
+      add_imgs: "+ เพิ่มหลายรูป",
+      add_img_url: "+ เพิ่ม URL รูป",
+      run_health: "ตรวจสุขภาพระบบทั้งหมด",
+      health_running: "กำลังตรวจสอบระบบและรูปภาพ...",
     },
     en: {
       admin_btn: "Admin",
@@ -148,8 +163,39 @@
       export_json: "Export Backup (.json)",
       import_json: "Import (.json)",
       change_pin_btn: "Save / Update Vault PIN",
+      local_mode_btn: "🛠️ Quick Edit & Swap Images Locally",
+      local_mode_desc: "Changes are saved strictly in this browser (never touches GitHub until you sign in and publish).",
+      local_banner: "💾 Local Preview Mode",
+      local_save: "💾 Save Locally",
+      local_saved_ok: "Saved locally in this browser ✓ (persists on reload)",
+      local_reset: "Reset to live site",
+      local_storage_full: "Browser storage is full — remove some images or sign in with GitHub.",
+      sync_github_btn: "Sign in to GitHub to Publish",
+      preset_pick: "Quick pick from site library:",
+      set_cover: "Set Cover",
+      cover_badge: "Cover",
+      add_imgs: "+ Add images",
+      add_img_url: "+ Add image URL",
+      run_health: "Run Full System Check",
+      health_running: "Checking system & assets...",
     },
   };
+
+  const PRESET_ASSETS = [
+    { src: "assets/img/showcase-it.svg", label: "IT" },
+    { src: "assets/img/showcase-camera.svg", label: "Cam" },
+    { src: "assets/img/showcase-vet.svg", label: "Vet" },
+    { src: "assets/img/showcase-field.svg", label: "Field" },
+    { src: "assets/img/avatar.webp", label: "Photo" },
+    { src: "assets/img/avatar-cutout.webp", label: "Cutout" },
+    { src: "assets/img/sticker-tech.webp", label: "Tech" },
+    { src: "assets/img/sticker-repair.webp", label: "Repair" },
+    { src: "assets/img/sticker-laptop.webp", label: "Laptop" },
+    { src: "assets/img/sticker-tea.webp", label: "Tea" },
+    { src: "assets/img/sticker-thumbsup.webp", label: "OK" },
+    { src: "assets/img/sticker-think.webp", label: "Think" },
+    { src: "assets/img/sticker-happy.webp", label: "Hi" },
+  ];
 
   const L = () => (App.getLang() === "en" ? TEXT.en : TEXT.th);
   const biGet = (v, lang) => (v && typeof v === "object" ? v[lang] || "" : v || "");
@@ -157,45 +203,72 @@
   let rootEl = $("#admin-root");
   let authOpen = false;
   let studioOpen = false;
+  let localMode = false;
   let activeTab = "general";
   let draft = null;
   let baselineJson = "";
   let forceTokenSetup = false;
   let revisions = [];
   let revLoaded = false;
+  let healthResults = null;
+  let healthBusy = false;
 
   const isDirty = () => Boolean(draft) && JSON.stringify(draft) !== baselineJson;
 
   /* ---------- header / banner sync ---------- */
   function updateAdminChrome() {
     const authed = GH.isAuthenticated();
+    const hasLocal = Sec.hasLocalProfile && Sec.hasLocalProfile();
     const hdrBtn = $("#admin-btn");
     const hdrIcon = $("#admin-btn-icon");
     if (hdrBtn && hdrIcon) {
-      hdrBtn.classList.toggle("is-unlocked", authed);
-      hdrIcon.textContent = authed ? "🔓" : "🔐";
+      hdrBtn.classList.toggle("is-unlocked", authed || hasLocal);
+      hdrIcon.textContent = authed ? "🔓" : (hasLocal ? "🛠️" : "🔐");
       hdrBtn.setAttribute("aria-label", authed ? L().admin_unlocked : L().admin_btn);
       hdrBtn.title = authed ? L().admin_unlocked : L().admin_btn;
     }
 
     let banner = $(".admin-banner");
-    if (authed) {
+    if (authed || hasLocal) {
       if (!banner) {
         banner = document.createElement("div");
         banner.className = "admin-banner";
         document.body.appendChild(banner);
       }
-      const s = GH.getSessionInfo();
-      banner.innerHTML = `
-        <span>🔓 @${esc(s?.login || CFG.owner)}${isDirty() ? " *" : ""}</span>
-        <button type="button" data-act="open-studio">${esc(L().admin_unlocked)}</button>
-        <button type="button" data-act="lock">${esc(L().lock_now)}</button>
-      `;
-      banner.onclick = (e) => {
+      if (authed) {
+        banner.classList.remove("is-local");
+        const s = GH.getSessionInfo();
+        banner.innerHTML = `
+          <span>🔓 @${esc(s?.login || CFG.owner)}${isDirty() ? " *" : ""}</span>
+          <button type="button" data-act="open-studio">${esc(L().admin_unlocked)}</button>
+          <button type="button" data-act="lock">${esc(L().lock_now)}</button>
+        `;
+      } else {
+        banner.classList.add("is-local");
+        banner.innerHTML = `
+          <span>${esc(L().local_banner)}${isDirty() ? " *" : ""}</span>
+          <button type="button" data-act="open-local">${esc(L().admin_unlocked)}</button>
+          <button type="button" data-act="open-auth">GitHub</button>
+          <button type="button" data-act="reset-local">${esc(L().local_reset)}</button>
+        `;
+      }
+      banner.onclick = async (e) => {
         const b = e.target.closest("button[data-act]");
         if (!b) return;
-        if (b.dataset.act === "open-studio") openStudio();
+        if (b.dataset.act === "open-studio") openStudio(false);
+        if (b.dataset.act === "open-local") openStudio(true);
+        if (b.dataset.act === "open-auth") { authOpen = true; forceTokenSetup = false; renderAuthModal(); }
         if (b.dataset.act === "lock") { GH.lockSession("manual"); closeStudio(); }
+        if (b.dataset.act === "reset-local") {
+          Sec.clearLocalProfile();
+          Sec.clearDraft();
+          draft = null;
+          localMode = false;
+          closeStudio();
+          await App.reloadFromStore(true);
+          updateAdminChrome();
+          App.toast("✓ " + L().local_reset);
+        }
       };
     } else if (banner) {
       banner.remove();
@@ -204,7 +277,7 @@
 
   /* ---------- Auth Modal ---------- */
   function openAuthModal() {
-    if (GH.isAuthenticated()) { openStudio(); return; }
+    if (GH.isAuthenticated()) { openStudio(false); return; }
     authOpen = true;
     forceTokenSetup = false;
     renderAuthModal();
@@ -251,6 +324,12 @@
     const guard = Sec.getGuardStatus();
     const canCrypto = Sec.hasCrypto();
 
+    const localBoxHtml = `
+      <div class="auth-local-box">
+        <button type="button" class="btn btn-ghost btn-sm" id="enter-local-mode">${esc(t.local_mode_btn)}</button>
+        <p>${esc(t.local_mode_desc)}</p>
+      </div>`;
+
     if (hasVault) {
       const waitSec = Math.ceil(guard.lockedMs / 1000);
       modal.innerHTML = `
@@ -273,10 +352,12 @@
               <button type="button" class="link-btn" id="switch-to-token">${esc(t.reset_vault)}</button>
             </div>
           </form>
+          ${localBoxHtml}
         </div>`;
 
       $("#auth-close", modal).onclick = closeAuthModal;
       modal.onclick = (e) => { if (e.target === modal) closeAuthModal(); };
+      $("#enter-local-mode", modal).onclick = () => { closeAuthModal(); openStudio(true); };
       $("#switch-to-token", modal).onclick = () => {
         Sec.wipeVault();
         forceTokenSetup = true;
@@ -339,10 +420,12 @@
               <button type="submit" class="btn btn-primary" id="token-submit">${esc(t.login_btn)}</button>
             </div>
           </form>
+          ${localBoxHtml}
         </div>`;
 
       $("#auth-close", modal).onclick = closeAuthModal;
       modal.onclick = (e) => { if (e.target === modal) closeAuthModal(); };
+      $("#enter-local-mode", modal).onclick = () => { closeAuthModal(); openStudio(true); };
       $("#toggle-tok", modal).onclick = (e) => {
         const inp = $("#gh-token", modal);
         const show = inp.type === "password";
@@ -391,10 +474,12 @@
 
   async function afterLoginSuccess() {
     closeAuthModal();
+    localMode = false;
     try {
       const live = await GH.fetchLiveProfileFromApi();
       baselineJson = JSON.stringify(live.profile);
-      const savedDraft = Sec.loadDraft();
+      const localObj = Sec.loadLocalProfile ? Sec.loadLocalProfile() : null;
+      const savedDraft = localObj || Sec.loadDraft();
       if (savedDraft && JSON.stringify(savedDraft) !== baselineJson && confirm(L().restore_draft)) {
         draft = savedDraft;
       } else {
@@ -409,14 +494,22 @@
     revLoaded = false;
     revisions = [];
     updateAdminChrome();
-    openStudio();
+    openStudio(false);
   }
 
   /* ---------- Studio Drawer ---------- */
-  function openStudio() {
-    if (!GH.isAuthenticated()) { openAuthModal(); return; }
+  function openStudio(asLocal = false) {
+    if (asLocal && !GH.isAuthenticated()) {
+      localMode = true;
+    } else if (GH.isAuthenticated()) {
+      localMode = false;
+    } else {
+      openAuthModal();
+      return;
+    }
     if (!draft) {
-      draft = App.getProfile();
+      const saved = localMode && Sec.loadLocalProfile ? Sec.loadLocalProfile() : null;
+      draft = saved || App.getProfile();
       baselineJson = JSON.stringify(draft);
     }
     studioOpen = true;
@@ -442,7 +535,10 @@
     const el = $("#studio-dirty");
     if (!el) return;
     const t = L();
-    el.textContent = isDirty() ? t.dirty : t.synced;
+    const dirtyMsg = localMode
+      ? (App.getLang() === "en" ? "Unsaved local changes" : "มีข้อมูลที่ยังไม่ได้บันทึกลงเครื่องนี้")
+      : t.dirty;
+    el.textContent = isDirty() ? dirtyMsg : (localMode ? t.local_banner : t.synced);
     el.classList.toggle("is-dirty", isDirty());
   }
 
@@ -494,6 +590,118 @@
     [arr[idx], arr[next]] = [arr[next], arr[idx]];
   }
 
+  function ensureImagesList(item) {
+    if (!item) return [];
+    const list = [];
+    const push = (x) => {
+      const s = String(x || "").trim();
+      if (s && Sec.safeImgUrl(s) && !list.includes(s)) list.push(s);
+    };
+    if (item.image) push(item.image);
+    if (Array.isArray(item.images)) item.images.forEach(push);
+    item.images = list;
+    return list;
+  }
+
+  function renderPresetBar(targetType, targetKey, idx = -1) {
+    const t = L();
+    return `<div class="preset-box">
+      <span class="preset-label">${esc(t.preset_pick)}</span>
+      <div class="preset-bar">
+        ${PRESET_ASSETS.map((a) => `<button type="button" class="preset-btn" data-preset-type="${esc(targetType)}" data-preset-key="${esc(targetKey)}" data-preset-idx="${idx}" data-preset-src="${esc(a.src)}" title="${esc(a.label)}"><img src="${esc(a.src)}" alt="${esc(a.label)}" /></button>`).join("")}
+      </div>
+    </div>`;
+  }
+
+  function renderImgDeck(scope, idx, item) {
+    const t = L();
+    const list = ensureImagesList(item);
+    return `
+      <div class="adm-field">
+        <div class="photo-preview-row">
+          <label class="btn btn-ghost btn-sm">
+            ${esc(t.add_imgs)}
+            <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-deck-upload="${esc(scope)}" data-deck-idx="${idx}" />
+          </label>
+          <button type="button" class="btn btn-ghost btn-sm" data-deck-addurl="${esc(scope)}" data-deck-idx="${idx}">${esc(t.add_img_url)}</button>
+        </div>
+        ${list.length ? `<div class="img-deck">
+          ${list.map((src, di) => `
+            <div class="img-deck-item${di === 0 ? " is-cover" : ""}">
+              <img src="${esc(Sec.safeImgUrl(src))}" alt="" />
+              ${di === 0 ? `<span class="img-cover-pill">${esc(t.cover_badge)}</span>` : ""}
+              <div class="img-deck-actions">
+                ${di > 0 ? `<button type="button" data-deck-cover="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" title="${esc(t.set_cover)}">★</button>` : ""}
+                <button type="button" data-deck-move="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" data-dir="-1" title="←">‹</button>
+                <button type="button" data-deck-move="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" data-dir="1" title="→">›</button>
+                <button type="button" class="del" data-deck-del="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" title="${esc(t.remove)}">✕</button>
+              </div>
+            </div>`).join("")}
+        </div>` : ""}
+      </div>`;
+  }
+
+  async function runSystemHealthCheck(prof) {
+    const lang = App.getLang();
+    const checks = [];
+    const safeProf = Sec.validateProfile(prof || {});
+    const reqOk = Boolean(biGet(safeProf.name, "th") && biGet(safeProf.role, "th"));
+    checks.push({
+      ok: reqOk,
+      label: lang === "en" ? "Profile Schema (name, role, contact)" : "โครงสร้างข้อมูลหลัก (ชื่อ, ตำแหน่ง, ติดต่อ)",
+      detail: `${(safeProf.experience || []).length} exp · ${(safeProf.skills || []).length} skills · ${(safeProf.projects || []).length} projects · ${(safeProf.gallery || []).length} gallery`,
+    });
+
+    const imgs = new Set();
+    if (safeProf.photo) imgs.add(safeProf.photo);
+    if (safeProf.altPhoto) imgs.add(safeProf.altPhoto);
+    (safeProf.projects || []).forEach((p) => { if (p.image) imgs.add(p.image); (p.images || []).forEach((u) => imgs.add(u)); });
+    (safeProf.gallery || []).forEach((g) => { if (g.image) imgs.add(g.image); (g.images || []).forEach((u) => imgs.add(u)); });
+    const imgArr = Array.from(imgs);
+    let broken = [];
+    await Promise.all(imgArr.map((src) => new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => resolve();
+      im.onerror = () => { broken.push(src); resolve(); };
+      im.src = Sec.safeImgUrl(src);
+    })));
+    checks.push({
+      ok: broken.length === 0,
+      label: lang === "en" ? `Image Assets (${imgArr.length - broken.length}/${imgArr.length} loaded)` : `ความสมบูรณ์ไฟล์ภาพ (${imgArr.length - broken.length}/${imgArr.length} ภาพโหลดได้)`,
+      detail: broken.length ? broken.slice(0, 3).join(", ") : (lang === "en" ? "All images verified" : "ภาพทุกรายการเปิดได้ครบถ้วน"),
+    });
+
+    let missEn = 0;
+    const chkBi = (v) => { if (v && typeof v === "object" && v.th && !v.en) missEn++; };
+    chkBi(safeProf.name); chkBi(safeProf.role); chkBi(safeProf.tagline);
+    (safeProf.projects || []).forEach((p) => { chkBi(p.title); chkBi(p.desc); });
+    (safeProf.gallery || []).forEach((g) => { chkBi(g.tag); chkBi(g.title); chkBi(g.caption); });
+    (safeProf.skills || []).forEach((g) => { chkBi(g.group); (g.items || []).forEach((it) => chkBi(it.name)); });
+    checks.push({
+      ok: missEn === 0,
+      label: lang === "en" ? "Bilingual Coverage (TH / EN)" : "ความครบถ้วนสองภาษา (TH / EN)",
+      detail: missEn === 0 ? (lang === "en" ? "Complete TH & EN entries" : "ครบถ้วนทั้งไทยและอังกฤษ") : (lang === "en" ? `${missEn} field(s) missing EN` : `ขาดข้อความภาษาอังกฤษ ${missEn} ช่อง`),
+    });
+
+    const hasLocal = Sec.hasLocalProfile && Sec.hasLocalProfile();
+    const jsonBytes = JSON.stringify(safeProf).length;
+    checks.push({
+      ok: jsonBytes < 900000,
+      label: lang === "en" ? "Storage & Persistence Health" : "สถานะหน่วยความจำและฐานข้อมูล",
+      detail: `${Math.round(jsonBytes / 1024)} KB · ${hasLocal ? (lang === "en" ? "Local override active" : "ใช้งานโหมดบันทึกในเครื่องนี้") : (lang === "en" ? "Synced with profile.json" : "อ้างอิงจาก profile.json")}`,
+    });
+
+    const hasDataUrl = /data:image\//i.test(JSON.stringify(safeProf));
+    checks.push({
+      ok: !hasDataUrl || !GH.isAuthenticated(),
+      label: lang === "en" ? "Media Storage Hygiene" : "การจัดเก็บรูปภาพบน GitHub",
+      detail: hasDataUrl
+        ? (lang === "en" ? "Contains local uploaded image(s) — auto-uploaded on GitHub Publish" : "มีภาพอัปโหลดแบบ Local — จะถูกอัปโหลดเป็นไฟล์เมื่อกดบันทึกขึ้น GitHub")
+        : (lang === "en" ? "All images stored as clean URLs/files" : "รูปภาพทั้งหมดอ้างอิงไฟล์/URL สะอาด"),
+    });
+    return checks;
+  }
+
   /* ---------- Tab Renderers ---------- */
   function renderTabGeneral() {
     const t = L();
@@ -532,24 +740,26 @@
       <div class="adm-field">
         <label>รูปโปรไฟล์หลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF/GPS อัตโนมัติ)</label>
         <div class="photo-preview-row">
-          ${draft.photo ? `<img class="photo-thumb" src="${esc(Sec.safeUrl(draft.photo))}" alt="preview" />` : ""}
+          ${draft.photo ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(draft.photo))}" alt="preview" />` : ""}
           <input class="adm-input" type="text" data-path="photo" value="${esc(draft.photo || "")}" placeholder="assets/img/avatar.webp" />
           <label class="btn btn-ghost btn-sm">
             ${esc(t.upload_img)}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-target="photo" data-prefix="avatar" data-maxdim="640" />
           </label>
         </div>
+        ${renderPresetBar("path", "photo")}
       </div>
       <div class="adm-field">
-        <label>รูปสำรอง / รูปถือกล้องทำงาน (แสดงเมื่อเอาเมาส์ชี้หรือกดสลับมุมมอง — ไม่บังคับ)</label>
+        <label>รูปสำรอง / สติกเกอร์ (แสดงเมื่อเอาเมาส์ชี้หรือกดสลับมุมมอง — ไม่บังคับ)</label>
         <div class="photo-preview-row">
-          ${draft.altPhoto ? `<img class="photo-thumb" src="${esc(Sec.safeUrl(draft.altPhoto))}" alt="alt preview" />` : ""}
-          <input class="adm-input" type="text" data-path="altPhoto" value="${esc(draft.altPhoto || "")}" placeholder="assets/img/alt-avatar.webp" />
+          ${draft.altPhoto ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(draft.altPhoto))}" alt="alt preview" />` : ""}
+          <input class="adm-input" type="text" data-path="altPhoto" value="${esc(draft.altPhoto || "")}" placeholder="assets/img/sticker-tech.webp" />
           <label class="btn btn-ghost btn-sm">
             ${esc(t.upload_img)}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-target="altPhoto" data-prefix="alt-avatar" data-maxdim="800" />
           </label>
         </div>
+        ${renderPresetBar("path", "altPhoto")}
       </div>
       ${fieldText("ลิงก์ไฟล์ CV (PDF) — ถ้าเว้นว่าง ปุ่มจะใช้พิมพ์หน้าเว็บเป็น CV แทน", "cvUrl", "text", "assets/cv.pdf")}
 
@@ -714,13 +924,19 @@
           </div>
           ${fieldBi("ชื่อกลุ่ม (TH | EN)", `skills.${gi}.group`)}
           ${(g.items || []).map((it, si) => `
-            <div class="adm-grid-2">
-              <div class="adm-field">
-                <label>ทักษะ #${si + 1}</label>
-                <input class="adm-input" type="text" data-skill-name="${gi}.${si}" value="${esc(typeof it.name === "object" ? biGet(it.name, "th") : it.name || "")}" />
+            <div class="adm-card">
+              <div class="adm-grid-2">
+                <div class="adm-field">
+                  <label>ทักษะ #${si + 1} (TH)</label>
+                  <input class="adm-input" type="text" data-skill-bi="${gi}.${si}" data-bi-lang="th" value="${esc(typeof it.name === "object" ? biGet(it.name, "th") : it.name || "")}" />
+                </div>
+                <div class="adm-field">
+                  <label>Skill #${si + 1} (EN) <button type="button" class="link-btn" data-del-skill="${gi}.${si}">(${esc(t.remove)})</button></label>
+                  <input class="adm-input" type="text" data-skill-bi="${gi}.${si}" data-bi-lang="en" value="${esc(typeof it.name === "object" ? biGet(it.name, "en") : it.name || "")}" />
+                </div>
               </div>
               <div class="adm-field">
-                <label>ระดับ 0–100 (ว่าง = ป้ายคำ) <button type="button" class="link-btn" data-del-skill="${gi}.${si}">(${esc(t.remove)})</button></label>
+                <label>ระดับ 0–100 (ว่าง = ป้ายคำ)</label>
                 <input class="adm-input" type="number" min="0" max="100" data-skill-lvl="${gi}.${si}" value="${typeof it.level === "number" ? it.level : ""}" placeholder="เช่น 85" />
               </div>
             </div>`).join("")}
@@ -749,16 +965,18 @@
             </div>
           </div>
           <div class="adm-field">
-            <label>รูปภาพ (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF อัตโนมัติ)</label>
+            <label>ภาพปกหลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF อัตโนมัติ)</label>
             <div class="photo-preview-row">
-              ${g.image ? `<img class="photo-thumb" src="${esc(Sec.safeUrl(g.image))}" alt="preview" />` : ""}
+              ${g.image ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(g.image))}" alt="preview" />` : ""}
               <input class="adm-input" type="text" data-arr="gallery" data-idx="${i}" data-key="image" value="${esc(g.image || "")}" placeholder="assets/img/..." />
               <label class="btn btn-ghost btn-sm">
                 ${esc(t.upload_img)}
                 <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-gal="${i}" />
               </label>
             </div>
+            ${renderPresetBar("gallery", "image", i)}
           </div>
+          ${renderImgDeck("gallery", i, g)}
           ${fieldBi("ป้ายหมวด (TH | EN)", `gallery.${i}.tag`)}
           ${fieldBi("หัวข้อภาพ (TH | EN)", `gallery.${i}.title`)}
           ${fieldBi("คำอธิบาย (TH | EN)", `gallery.${i}.caption`, true)}
@@ -788,13 +1006,16 @@
           <div class="adm-field">
             <label>รูปหน้าปก (URL หรืออัปโหลดไฟล์ — ลบ EXIF อัตโนมัติ)</label>
             <div class="photo-preview-row">
+              ${p.image ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(p.image))}" alt="preview" />` : ""}
               <input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="image" value="${esc(p.image || "")}" placeholder="assets/img/..." />
               <label class="btn btn-ghost btn-sm">
                 ${esc(t.upload_img)}
                 <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-proj="${i}" />
               </label>
             </div>
+            ${renderPresetBar("projects", "image", i)}
           </div>
+          ${renderImgDeck("projects", i, p)}
           <div class="adm-grid-2">
             <div class="adm-field"><label>ลิงก์เว็บ (Live URL)</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="url" value="${esc(p.url || "")}" /></div>
             <div class="adm-field"><label>ลิงก์ซอร์สโค้ด (Repo URL)</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="repo" value="${esc(p.repo || "")}" /></div>
@@ -858,6 +1079,23 @@
 
     return `
       ${expiryWarn}
+      <h3 class="adm-section-title">
+        ${lang === "en" ? "System & Asset Health Check" : "ตรวจสอบความสมบูรณ์ระบบ & ไฟล์ภาพ"}
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-health-check">${esc(healthBusy ? t.health_running : t.run_health)}</button>
+      </h3>
+      <div class="posture-list" id="health-list">
+        ${healthResults
+          ? healthResults.map((h) => `
+            <div class="posture-item">
+              <span class="posture-badge ${h.ok ? "ok" : "warn"}">${h.ok ? "✓" : "!"}</span>
+              <div>
+                <strong>${esc(h.label)}</strong>
+                <div><small>${esc(h.detail)}</small></div>
+              </div>
+            </div>`).join("")
+          : `<p><small>${lang === "en" ? "Click to verify all portfolio images, schema integrity, bilingual fields, and storage." : "กดปุ่มเพื่อตรวจไฟล์ภาพผลงาน โครงสร้างข้อมูล ความครบถ้วน TH/EN และพื้นที่จัดเก็บ"}</small></p>`}
+      </div>
+
       <h3 class="adm-section-title">สถานะความปลอดภัยระบบ (Security Posture)</h3>
       <div class="posture-list">
         ${posture.map((p) => `
@@ -881,13 +1119,17 @@
           <div class="adm-field">
             <label>จัดการเซสชัน</label>
             <div class="auth-actions">
-              <button type="button" class="btn btn-ghost btn-sm" id="sec-lock-btn">${esc(t.lock_now)}</button>
-              <button type="button" class="btn btn-danger btn-sm" id="sec-wipe-btn">${esc(t.sign_out)}</button>
+              ${localMode
+                ? `<button type="button" class="btn btn-primary btn-sm" id="sec-gh-btn">${esc(t.sync_github_btn)}</button>
+                   <button type="button" class="btn btn-danger btn-sm" id="sec-local-reset">${esc(t.local_reset)}</button>`
+                : `<button type="button" class="btn btn-ghost btn-sm" id="sec-lock-btn">${esc(t.lock_now)}</button>
+                   <button type="button" class="btn btn-danger btn-sm" id="sec-wipe-btn">${esc(t.sign_out)}</button>`}
             </div>
           </div>
         </div>
       </div>
 
+      ${!localMode ? `
       <h3 class="adm-section-title">ตั้งค่า / เปลี่ยนรหัส PIN ของ Vault</h3>
       <form class="adm-card" id="change-pin-form">
         <div class="adm-grid-2">
@@ -914,7 +1156,7 @@
                 </div>`).join("")
               : "<p>ไม่พบประวัติ</p>")
           : `<p><small>กดปุ่ม "${esc(t.load_revs)}" เพื่อดูรายการบันทึกย้อนหลังและกู้คืนข้อมูล</small></p>`}
-      </div>
+      </div>` : ""}
 
       <h3 class="adm-section-title">สำรอง / นำเข้าข้อมูล JSON</h3>
       <div class="auth-actions">
@@ -952,14 +1194,16 @@
       <div class="studio-drawer">
         <header class="studio-head">
           <div class="studio-user">
-            ${s?.avatarUrl ? `<img src="${esc(Sec.safeUrl(s.avatarUrl))}" alt="${esc(s.login)}" />` : ""}
+            ${s?.avatarUrl ? `<img src="${esc(Sec.safeImgUrl(s.avatarUrl))}" alt="${esc(s.login)}" />` : ""}
             <div>
               <strong>${esc(t.studio_title)}</strong>
-              <span>@${esc(s?.login || CFG.owner)} · ${esc(CFG.owner)}/${esc(CFG.repo)}</span>
+              <span>${localMode ? esc(t.local_banner) : `@${esc(s?.login || CFG.owner)} · ${esc(CFG.owner)}/${esc(CFG.repo)}`}</span>
             </div>
           </div>
           <div class="studio-head-actions">
-            <button type="button" class="btn btn-ghost btn-sm" id="studio-lock">${esc(t.lock_now)}</button>
+            ${localMode
+              ? `<button type="button" class="btn btn-ghost btn-sm" id="studio-gh-login">GitHub ↗</button>`
+              : `<button type="button" class="btn btn-ghost btn-sm" id="studio-lock">${esc(t.lock_now)}</button>`}
             <button type="button" class="modal-close" id="studio-close" aria-label="${esc(t.close)}">✕</button>
           </div>
         </header>
@@ -968,23 +1212,35 @@
         </div>
         <div class="studio-body" id="studio-body"></div>
         <footer class="studio-foot">
-          <span class="dirty-badge" id="studio-dirty">${esc(isDirty() ? t.dirty : t.synced)}</span>
+          <span class="dirty-badge" id="studio-dirty">${esc(isDirty() ? t.dirty : (localMode ? t.local_banner : t.synced))}</span>
           <div class="studio-foot-actions">
-            <input class="adm-input" type="text" id="commit-msg" placeholder="${esc(t.commit_ph)}" />
-            <button type="button" class="btn btn-ghost btn-sm" id="studio-discard">${esc(t.discard)}</button>
-            <button type="button" class="btn btn-primary btn-sm" id="studio-publish">${esc(t.publish)}</button>
+            ${!localMode ? `<input class="adm-input" type="text" id="commit-msg" placeholder="${esc(t.commit_ph)}" />` : ""}
+            <button type="button" class="btn btn-ghost btn-sm" id="studio-discard">${esc(localMode ? t.local_reset : t.discard)}</button>
+            <button type="button" class="btn btn-primary btn-sm" id="studio-publish">${esc(localMode ? t.local_save : t.publish)}</button>
           </div>
         </footer>
       </div>`;
 
     backdrop.onclick = (e) => { if (e.target === backdrop) closeStudio(); };
     $("#studio-close", backdrop).onclick = closeStudio;
-    $("#studio-lock", backdrop).onclick = () => { GH.lockSession("manual"); closeStudio(); };
+    if ($("#studio-lock", backdrop)) $("#studio-lock", backdrop).onclick = () => { GH.lockSession("manual"); closeStudio(); };
+    if ($("#studio-gh-login", backdrop)) $("#studio-gh-login", backdrop).onclick = () => { closeStudio(); authOpen = true; forceTokenSetup = false; renderAuthModal(); };
     $$(".studio-tabs button", backdrop).forEach((b) => {
       b.onclick = () => { activeTab = b.dataset.tab; $$(".studio-tabs button", backdrop).forEach((x) => x.setAttribute("aria-selected", String(x === b))); renderTabBody(); };
     });
 
-    $("#studio-discard", backdrop).onclick = () => {
+    $("#studio-discard", backdrop).onclick = async () => {
+      if (localMode) {
+        Sec.clearLocalProfile();
+        Sec.clearDraft();
+        draft = await App.reloadFromStore(true);
+        baselineJson = JSON.stringify(draft);
+        renderTabBody();
+        updateDirtyIndicator();
+        updateAdminChrome();
+        App.toast("✓ " + t.local_reset);
+        return;
+      }
       draft = JSON.parse(baselineJson);
       Sec.clearDraft();
       App.setProfile(draft, { applyPet: true });
@@ -1039,8 +1295,14 @@
     $$("[data-arr]", body).forEach((el) => {
       const handler = () => {
         const arr = draft[el.dataset.arr];
-        if (arr && arr[el.dataset.idx]) {
-          arr[el.dataset.idx][el.dataset.key] = el.value;
+        const item = arr && arr[el.dataset.idx];
+        if (item) {
+          item[el.dataset.key] = el.value;
+          if ((el.dataset.arr === "projects" || el.dataset.arr === "gallery") && el.dataset.key === "image") {
+            const safe = Sec.safeImgUrl(el.value);
+            const rest = (Array.isArray(item.images) ? item.images : []).filter((u) => u && u !== safe).slice(0, 7);
+            item.images = safe ? [safe, ...rest] : rest;
+          }
           commitDraftChange(false);
         }
       };
@@ -1072,12 +1334,17 @@
       };
     });
 
-    // Skills items
-    $$("[data-skill-name]", body).forEach((el) => {
+    // Skills items (bilingual TH | EN preserved)
+    $$("[data-skill-bi]", body).forEach((el) => {
       el.oninput = () => {
-        const [gi, si] = el.dataset.skillName.split(".").map(Number);
+        const [gi, si] = el.dataset.skillBi.split(".").map(Number);
         const it = draft.skills?.[gi]?.items?.[si];
-        if (it) { it.name = el.value; commitDraftChange(false); }
+        if (!it) return;
+        const cur = it.name;
+        const next = cur && typeof cur === "object" ? { ...cur } : { th: cur || "", en: cur || "" };
+        next[el.dataset.biLang] = el.value;
+        it.name = next;
+        commitDraftChange(false);
       };
     });
     $$("[data-skill-lvl]", body).forEach((el) => {
@@ -1093,7 +1360,7 @@
     $$("[data-add-skill]", body).forEach((b) => {
       b.onclick = () => {
         const gi = Number(b.dataset.addSkill);
-        draft.skills[gi].items.push({ name: "New Skill", level: 80 });
+        draft.skills[gi].items.push({ name: { th: "ทักษะใหม่", en: "New Skill" }, level: 80 });
         commitDraftChange(true);
       };
     });
@@ -1112,9 +1379,9 @@
       likes: () => ({ emoji: "✨", title: { th: "หัวข้อ", en: "Title" }, text: { th: "คำอธิบาย", en: "Description" } }),
       stats: () => ({ value: "10+", label: { th: "โปรเจกต์", en: "Projects" } }),
       experience: () => ({ period: { th: "2567 – ปัจจุบัน", en: "2024 – Present" }, current: false, title: { th: "ตำแหน่ง", en: "Role" }, org: { th: "องค์กร", en: "Organization" }, points: { th: [], en: [] }, tags: [] }),
-      skills: () => ({ group: { th: "กลุ่มทักษะ", en: "Skill Group" }, items: [{ name: "Skill", level: 80 }] }),
-      projects: () => ({ emoji: "💻", image: "", title: { th: "ชื่อโปรเจกต์", en: "Project Title" }, desc: { th: "รายละเอียด", en: "Description" }, year: String(new Date().getFullYear()), category: "IT", tags: [], url: "", repo: "" }),
-      gallery: () => ({ image: "", tag: { th: "ภาพกิจกรรม", en: "Showcase" }, title: { th: "ชื่อภาพ / ผลงาน", en: "Photo Title" }, caption: { th: "รายละเอียดสั้นๆ...", en: "Short caption..." } }),
+      skills: () => ({ group: { th: "กลุ่มทักษะ", en: "Skill Group" }, items: [{ name: { th: "ทักษะใหม่", en: "New Skill" }, level: 80 }] }),
+      projects: () => ({ emoji: "💻", image: "assets/img/showcase-it.svg", images: ["assets/img/showcase-it.svg"], title: { th: "ชื่อโปรเจกต์", en: "Project Title" }, desc: { th: "รายละเอียด", en: "Description" }, year: String(new Date().getFullYear()), category: "IT", tags: [], url: "", repo: "" }),
+      gallery: () => ({ image: "assets/img/showcase-camera.svg", images: ["assets/img/showcase-camera.svg"], tag: { th: "ภาพกิจกรรม", en: "Showcase" }, title: { th: "ชื่อภาพ / ผลงาน", en: "Photo Title" }, caption: { th: "รายละเอียดสั้นๆ...", en: "Short caption..." } }),
       posts: () => ({ date: new Date().toISOString().slice(0, 10), emoji: "💡", tag: { th: "ไอที", en: "IT" }, title: { th: "หัวข้อบันทึก", en: "Note Title" }, body: { th: "เนื้อหา...", en: "Content..." } }),
       education: () => ({ period: { th: "", en: "" }, degree: { th: "ปริญญา / สาขา", en: "Degree" }, school: { th: "สถาบัน", en: "Institution" } }),
       certifications: () => ({ period: { th: "", en: "" }, degree: { th: "ใบรับรอง", en: "Certification" }, school: { th: "ผู้รับรอง", en: "Issuer" } }),
@@ -1142,19 +1409,126 @@
       };
     });
 
-    // Image uploads (avatar, gallery & project covers)
+    // Built-in image preset picker (1-click swap)
+    $$("[data-preset-type]", body).forEach((b) => {
+      b.onclick = () => {
+        const type = b.dataset.presetType;
+        const src = b.dataset.presetSrc;
+        const idx = Number(b.dataset.presetIdx);
+        if (type === "path") {
+          setByPath(draft, b.dataset.presetKey, src);
+        } else if (draft[type]?.[idx]) {
+          const item = draft[type][idx];
+          const list = ensureImagesList(item).filter((u) => u !== src);
+          item.image = src;
+          item.images = [src, ...list].slice(0, 8);
+        }
+        commitDraftChange(true);
+        App.toast(`✓ ${src.split("/").pop()}`);
+      };
+    });
+
+    // Shared upload handler supporting GitHub mode AND Local Preview mode
+    const handleSingleFile = async (file, prefix, maxDim) => {
+      if (GH.isAuthenticated() && !localMode) {
+        const up = await GH.uploadImageAsset(file, prefix, maxDim);
+        App.setTempImage(up.path, up.previewDataUrl);
+        return { url: up.path, bytes: up.bytes, label: up.path };
+      }
+      const processed = await Sec.processImageFile(file, Math.min(maxDim, 800));
+      return { url: processed.dataUrl, bytes: processed.approxBytes, label: "local WebP" };
+    };
+
+    // Multi-image deck editor actions
+    $$("[data-deck-upload]", body).forEach((inp) => {
+      inp.onchange = async () => {
+        const files = Array.from(inp.files || []);
+        if (!files.length) return;
+        const scope = inp.dataset.deckUpload;
+        const idx = Number(inp.dataset.deckIdx);
+        const item = draft[scope]?.[idx];
+        if (!item) return;
+        App.toast(L().uploading);
+        try {
+          const list = ensureImagesList(item);
+          for (const f of files.slice(0, 6)) {
+            if (list.length >= 8) break;
+            const res = await handleSingleFile(f, `${scope}-${idx + 1}`, 1000);
+            if (!list.includes(res.url)) list.push(res.url);
+          }
+          item.images = list;
+          if (!item.image && list.length) item.image = list[0];
+          commitDraftChange(true);
+          App.toast(`✓ ${files.length} image(s) added`);
+        } catch (err) {
+          App.toast(err.message || "Upload failed");
+        }
+      };
+    });
+    $$("[data-deck-addurl]", body).forEach((b) => {
+      b.onclick = () => {
+        const scope = b.dataset.deckAddurl;
+        const idx = Number(b.dataset.deckIdx);
+        const item = draft[scope]?.[idx];
+        if (!item) return;
+        const raw = prompt(App.getLang() === "en" ? "Enter image URL or assets/img/... path:" : "ใส่ URL รูปภาพ หรือ path เช่น assets/img/...:");
+        const safe = Sec.safeImgUrl(raw || "");
+        if (!safe) { if (raw) App.toast("Invalid image URL"); return; }
+        const list = ensureImagesList(item);
+        if (!list.includes(safe) && list.length < 8) list.push(safe);
+        item.images = list;
+        if (!item.image) item.image = safe;
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-deck-cover]", body).forEach((b) => {
+      b.onclick = () => {
+        const item = draft[b.dataset.deckCover]?.[Number(b.dataset.deckIdx)];
+        if (!item) return;
+        const pos = Number(b.dataset.deckPos);
+        const list = ensureImagesList(item);
+        if (pos <= 0 || pos >= list.length) return;
+        const [picked] = list.splice(pos, 1);
+        list.unshift(picked);
+        item.image = picked;
+        item.images = list;
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-deck-move]", body).forEach((b) => {
+      b.onclick = () => {
+        const item = draft[b.dataset.deckMove]?.[Number(b.dataset.deckIdx)];
+        if (!item) return;
+        const list = ensureImagesList(item);
+        moveItem(list, Number(b.dataset.deckPos), Number(b.dataset.dir));
+        item.images = list;
+        item.image = list[0] || "";
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-deck-del]", body).forEach((b) => {
+      b.onclick = () => {
+        const item = draft[b.dataset.deckDel]?.[Number(b.dataset.deckIdx)];
+        if (!item) return;
+        const list = ensureImagesList(item);
+        list.splice(Number(b.dataset.deckPos), 1);
+        item.images = list;
+        item.image = list[0] || "";
+        commitDraftChange(true);
+      };
+    });
+
+    // Single cover image uploads (avatar, gallery & project covers)
     $$("[data-upload-target]", body).forEach((inp) => {
       inp.onchange = async () => {
         const file = inp.files?.[0];
         if (!file) return;
-        const t = L();
-        App.toast(t.uploading);
+        App.toast(L().uploading);
         try {
-          const up = await GH.uploadImageAsset(file, inp.dataset.prefix || "img", Number(inp.dataset.maxdim || 640));
-          App.setTempImage(up.path, up.previewDataUrl);
-          setByPath(draft, inp.dataset.uploadTarget, up.path);
+          const res = await handleSingleFile(file, inp.dataset.prefix || "img", Number(inp.dataset.maxdim || 640));
+          setByPath(draft, inp.dataset.uploadTarget, res.url);
           commitDraftChange(true);
-          App.toast(`✓ ${up.path} (${Math.round(up.bytes / 1024)} KB)`);
+          App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
           App.toast(err.message || "Upload failed");
         }
@@ -1167,11 +1541,13 @@
         const idx = Number(inp.dataset.uploadProj);
         App.toast(L().uploading);
         try {
-          const up = await GH.uploadImageAsset(file, `project-${idx + 1}`, 1200);
-          App.setTempImage(up.path, up.previewDataUrl);
-          draft.projects[idx].image = up.path;
+          const res = await handleSingleFile(file, `project-${idx + 1}`, 1000);
+          const item = draft.projects[idx];
+          const list = ensureImagesList(item).filter((u) => u !== res.url);
+          item.image = res.url;
+          item.images = [res.url, ...list].slice(0, 8);
           commitDraftChange(true);
-          App.toast(`✓ ${up.path} (${Math.round(up.bytes / 1024)} KB)`);
+          App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
           App.toast(err.message || "Upload failed");
         }
@@ -1184,18 +1560,47 @@
         const idx = Number(inp.dataset.uploadGal);
         App.toast(L().uploading);
         try {
-          const up = await GH.uploadImageAsset(file, `gallery-${idx + 1}`, 1200);
-          App.setTempImage(up.path, up.previewDataUrl);
-          draft.gallery[idx].image = up.path;
+          const res = await handleSingleFile(file, `gallery-${idx + 1}`, 1000);
+          const item = draft.gallery[idx];
+          const list = ensureImagesList(item).filter((u) => u !== res.url);
+          item.image = res.url;
+          item.images = [res.url, ...list].slice(0, 8);
           commitDraftChange(true);
-          App.toast(`✓ ${up.path} (${Math.round(up.bytes / 1024)} KB)`);
+          App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
           App.toast(err.message || "Upload failed");
         }
       };
     });
 
-    // Security tab bindings
+    // Security & System Health bindings
+    const healthBtn = $("#btn-health-check", body);
+    if (healthBtn) {
+      healthBtn.onclick = async () => {
+        healthBusy = true;
+        healthBtn.disabled = true;
+        healthBtn.textContent = L().health_running;
+        healthResults = await runSystemHealthCheck(draft);
+        healthBusy = false;
+        renderTabBody();
+      };
+    }
+
+    const secGh = $("#sec-gh-btn", body);
+    if (secGh) secGh.onclick = () => { closeStudio(); authOpen = true; forceTokenSetup = false; renderAuthModal(); };
+
+    const secLocalReset = $("#sec-local-reset", body);
+    if (secLocalReset) secLocalReset.onclick = async () => {
+      Sec.clearLocalProfile();
+      Sec.clearDraft();
+      draft = await App.reloadFromStore(true);
+      baselineJson = JSON.stringify(draft);
+      renderTabBody();
+      updateDirtyIndicator();
+      updateAdminChrome();
+      App.toast("✓ " + L().local_reset);
+    };
+
     const idleSel = $("#idle-select", body);
     if (idleSel) idleSel.onchange = () => { GH.setIdleMinutes(idleSel.value); App.toast("✓"); };
 
@@ -1274,12 +1679,51 @@
   }
 
   function summarizeDiff(baseObj, nextObj) {
-    const keys = ["name", "role", "tagline", "photo", "personal", "facts", "contact", "socials", "stats", "likes", "about", "experience", "skills", "projects", "posts", "education", "certifications", "defaultPet", "defaultStyle"];
+    const keys = ["name", "role", "tagline", "photo", "altPhoto", "cvUrl", "available", "personal", "facts", "contact", "socials", "stats", "likes", "about", "experience", "skills", "projects", "gallery", "posts", "education", "certifications", "defaultPet", "defaultStyle"];
     return keys.filter((k) => JSON.stringify(baseObj?.[k]) !== JSON.stringify(nextObj?.[k]));
+  }
+
+  async function uploadPendingDataUrls(profObj) {
+    const next = JSON.parse(JSON.stringify(profObj));
+    const isDataImg = (s) => /^data:image\/(webp|png|jpeg);base64,/i.test(String(s || ""));
+    const mapUrl = async (val, prefix) => {
+      if (!isDataImg(val)) return val;
+      const up = await GH.uploadDataUrlAsset(val, prefix);
+      App.setTempImage(up.path, up.previewDataUrl);
+      return up.path;
+    };
+    next.photo = await mapUrl(next.photo, "avatar");
+    next.altPhoto = await mapUrl(next.altPhoto, "alt-avatar");
+    for (let i = 0; i < (next.projects || []).length; i++) {
+      const p = next.projects[i];
+      p.image = await mapUrl(p.image, `project-${i + 1}`);
+      if (Array.isArray(p.images)) {
+        for (let j = 0; j < p.images.length; j++) p.images[j] = await mapUrl(p.images[j], `project-${i + 1}-${j + 1}`);
+      }
+    }
+    for (let i = 0; i < (next.gallery || []).length; i++) {
+      const g = next.gallery[i];
+      g.image = await mapUrl(g.image, `gallery-${i + 1}`);
+      if (Array.isArray(g.images)) {
+        for (let j = 0; j < g.images.length; j++) g.images[j] = await mapUrl(g.images[j], `gallery-${i + 1}-${j + 1}`);
+      }
+    }
+    return next;
   }
 
   async function handlePublish() {
     const t = L();
+    if (localMode) {
+      const res = Sec.saveLocalProfile({ ...draft, updatedAt: new Date().toISOString() });
+      if (!res.ok) { App.toast(t.local_storage_full); return; }
+      Sec.clearDraft();
+      baselineJson = JSON.stringify(draft);
+      App.setProfile(draft, { applyPet: true, applyStyle: true });
+      updateDirtyIndicator();
+      updateAdminChrome();
+      App.toast(t.local_saved_ok);
+      return;
+    }
     const base = baselineJson ? JSON.parse(baselineJson) : {};
     const changed = summarizeDiff(base, draft);
     if (changed.length) {
@@ -1293,7 +1737,9 @@
     btn.disabled = true;
     btn.textContent = t.publishing;
     try {
-      const res = await GH.commitProfile(draft, msg);
+      const prepared = await uploadPendingDataUrls(draft);
+      const res = await GH.commitProfile(prepared, msg);
+      Sec.clearLocalProfile();
       draft = JSON.parse(JSON.stringify(res.profile));
       baselineJson = JSON.stringify(res.profile);
       App.setProfile(draft, { applyPet: true, applyStyle: true });
@@ -1317,7 +1763,7 @@
     } finally {
       if ($("#studio-publish")) {
         $("#studio-publish").disabled = false;
-        $("#studio-publish").textContent = t.publish;
+        $("#studio-publish").textContent = localMode ? t.local_save : t.publish;
       }
     }
   }
@@ -1362,6 +1808,10 @@
     updateAdminChrome();
     if (authOpen) renderAuthModal();
     if (studioOpen) renderStudio();
+  });
+
+  window.addEventListener("profile:source", () => {
+    updateAdminChrome();
   });
 
   updateAdminChrome();

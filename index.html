@@ -180,7 +180,15 @@
       <header class="section-head reveal"><span class="section-num"></span><h2 data-i18n="nav_projects"></h2></header>
       <div class="filters reveal" id="project-filters" role="group" aria-label="Filter projects"></div>
       <div class="projects-grid" id="projects-grid"></div>
-      <h3 class="sub-title showcase-sub reveal" id="gallery-heading" data-i18n="gallery_title" hidden></h3>
+      <div class="showcase-bar reveal" id="gallery-bar" hidden>
+        <h3 class="sub-title showcase-sub" id="gallery-heading" data-i18n="gallery_title"></h3>
+        <div class="showcase-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="gallery-shuffle">
+            <span aria-hidden="true">🔄</span>
+            <span data-i18n="shuffle_covers"></span>
+          </button>
+        </div>
+      </div>
       <div class="gallery-bento" id="gallery-grid" hidden></div>
     </section>
 
