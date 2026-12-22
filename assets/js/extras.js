@@ -361,7 +361,10 @@
     ctx.beginPath();
     ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = "#1f8be8";
+    const avBg = ctx.createRadialGradient(avCx, avCy - 25, 16, avCx, avCy, avR);
+    avBg.addColorStop(0, "#7ac5ff");
+    avBg.addColorStop(1, "#1867b8");
+    ctx.fillStyle = avBg;
     ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
     if (P.photo) {
       try {
@@ -550,6 +553,7 @@
       { icon: "🧾", label: u.cta_print_cv, sub: "PDF / Print", run: () => window.print() },
       { icon: "🖼️", label: u.cta_cv_png, sub: "PNG Preview & Download", run: exportResumePng },
       { icon: "📇", label: u.cta_card, sub: "QR Code + .vcf", run: openBusinessCard },
+      { icon: "📷", label: u.portrait_mood_btn, sub: "Spotlight Backdrop", run: () => $("#portrait-mood-btn")?.click() },
       { icon: document.documentElement.dataset.style === "formal" ? "🐾" : "💼", label: document.documentElement.dataset.style === "formal" ? u.style_to_cute : u.style_to_formal, sub: "Theme Style", run: () => $("#style-toggle")?.click() },
       { icon: "🌗", label: lang === "en" ? "Toggle Light / Dark Mode" : "สลับโหมดกลางวัน / กลางคืน", sub: "Theme", run: () => $("#theme-toggle")?.click() },
       { icon: "🌐", label: lang === "en" ? "Switch to Thai (TH)" : "สลับเป็นภาษาอังกฤษ (EN)", sub: "Language", run: () => $(lang === "en" ? "#lang-th" : "#lang-en")?.click() },
@@ -561,6 +565,9 @@
     }
     for (const g of P.skills || []) {
       for (const s of g.items || []) cmds.push({ icon: "⚡", label: t(s.name), sub: t(g.group), run: () => location.hash = "#skills" });
+    }
+    for (const gl of P.gallery || []) {
+      cmds.push({ icon: "📸", label: t(gl.title), sub: t(gl.tag) || "Showcase", run: () => location.hash = "#gallery-grid" });
     }
     for (const e of P.education || []) {
       cmds.push({ icon: "🎓", label: t(e.degree), sub: t(e.school), run: () => location.hash = "#education" });
@@ -642,6 +649,7 @@
       closeCmd();
       if ($("#card-modal")) $("#card-modal").hidden = true;
       if ($("#resume-modal")) $("#resume-modal").hidden = true;
+      if ($("#gallery-modal")) $("#gallery-modal").hidden = true;
     }
     if (!$("#cmd-modal")?.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter")) {
       const items = Array.from($("#cmd-results").querySelectorAll(".cmd-item"));

@@ -123,12 +123,18 @@
 
       <aside class="hero-card reveal" aria-label="Summary">
         <div class="formal-portrait" id="formal-portrait" hidden></div>
-        <div class="stage">
+        <div class="stage tilt" id="hero-stage">
           <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
-          <button type="button" class="mascot" id="mascot" aria-label="Website owner portrait"></button>
+          <div class="owner-orbit" id="owner-orbit">
+            <button type="button" class="mascot" id="mascot" aria-label="Website owner portrait"></button>
+            <div class="hero-float-badges" id="hero-float-badges" hidden></div>
+          </div>
           <div class="stage-bar">
             <span class="pet-count" id="pet-count"></span>
-            <button type="button" class="mini-btn" id="sound-toggle" aria-pressed="true" aria-label="Sound">🔊</button>
+            <div class="stage-bar-actions">
+              <button type="button" class="mini-btn" id="portrait-mood-btn" aria-label="Switch portrait lighting">📷</button>
+              <button type="button" class="mini-btn" id="sound-toggle" aria-pressed="true" aria-label="Sound">🔊</button>
+            </div>
           </div>
         </div>
         <ul class="facts" id="facts"></ul>
@@ -148,6 +154,7 @@
       <div class="personal-strip reveal" id="personal-strip"></div>
       <div class="pillars" id="pillars"></div>
       <div class="about-body reveal" id="about-body"></div>
+      <div class="about-sig reveal" id="about-sig"></div>
     </section>
 
     <!-- EXPERIENCE -->
@@ -167,6 +174,8 @@
       <header class="section-head reveal"><span class="section-num"></span><h2 data-i18n="nav_projects"></h2></header>
       <div class="filters reveal" id="project-filters" role="group" aria-label="Filter projects"></div>
       <div class="projects-grid" id="projects-grid"></div>
+      <h3 class="sub-title showcase-sub reveal" id="gallery-heading" data-i18n="gallery_title" hidden></h3>
+      <div class="gallery-bento" id="gallery-grid" hidden></div>
     </section>
 
     <!-- IT NOTES -->
@@ -297,6 +306,19 @@
         </div>
       </div>
       <div class="rm-preview"><img id="rm-img" alt="Resume Preview" /></div>
+    </div>
+  </div>
+
+  <!-- Gallery Lightbox Modal -->
+  <div class="modal-backdrop" id="gallery-modal" hidden role="dialog" aria-modal="true" aria-labelledby="gm-title">
+    <div class="modal-card gallery-modal-card">
+      <button type="button" class="modal-close" id="gm-close" aria-label="Close">✕</button>
+      <div class="gm-media" id="gm-media"></div>
+      <div class="pm-body">
+        <p class="project-meta" id="gm-tag"></p>
+        <h3 id="gm-title"></h3>
+        <p class="pm-desc" id="gm-caption"></p>
+      </div>
     </div>
   </div>
 

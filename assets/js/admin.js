@@ -530,13 +530,24 @@
       </label>
 
       <div class="adm-field">
-        <label>รูปโปรไฟล์ (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF/GPS อัตโนมัติ)</label>
+        <label>รูปโปรไฟล์หลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF/GPS อัตโนมัติ)</label>
         <div class="photo-preview-row">
           ${draft.photo ? `<img class="photo-thumb" src="${esc(Sec.safeUrl(draft.photo))}" alt="preview" />` : ""}
           <input class="adm-input" type="text" data-path="photo" value="${esc(draft.photo || "")}" placeholder="assets/img/avatar.webp" />
           <label class="btn btn-ghost btn-sm">
             ${esc(t.upload_img)}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-target="photo" data-prefix="avatar" data-maxdim="640" />
+          </label>
+        </div>
+      </div>
+      <div class="adm-field">
+        <label>รูปสำรอง / รูปถือกล้องทำงาน (แสดงเมื่อเอาเมาส์ชี้หรือกดสลับมุมมอง — ไม่บังคับ)</label>
+        <div class="photo-preview-row">
+          ${draft.altPhoto ? `<img class="photo-thumb" src="${esc(Sec.safeUrl(draft.altPhoto))}" alt="alt preview" />` : ""}
+          <input class="adm-input" type="text" data-path="altPhoto" value="${esc(draft.altPhoto || "")}" placeholder="assets/img/alt-avatar.webp" />
+          <label class="btn btn-ghost btn-sm">
+            ${esc(t.upload_img)}
+            <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-target="altPhoto" data-prefix="alt-avatar" data-maxdim="800" />
           </label>
         </div>
       </div>
@@ -720,11 +731,39 @@
   function renderTabPortfolio() {
     const t = L();
     const projects = draft.projects || [];
+    const gallery = draft.gallery || [];
     const posts = draft.posts || [];
     const edu = draft.education || [];
     const certs = draft.certifications || [];
 
     return `
+      <h3 class="adm-section-title">แกลเลอรี Showcase & ภาพถ่ายผลงาน (Gallery) <button type="button" class="btn btn-ghost btn-sm" data-add="gallery">${esc(t.add)}</button></h3>
+      ${gallery.map((g, i) => `
+        <div class="adm-card">
+          <div class="adm-card-head">
+            <span>📷 #${i + 1} · ${esc(biGet(g.title, App.getLang()) || "Showcase")}</span>
+            <div class="adm-card-tools">
+              <button type="button" class="adm-icon-sm" data-move="gallery" data-idx="${i}" data-dir="-1">${t.up}</button>
+              <button type="button" class="adm-icon-sm" data-move="gallery" data-idx="${i}" data-dir="1">${t.down}</button>
+              <button type="button" class="adm-icon-sm del" data-del="gallery" data-idx="${i}">🗑</button>
+            </div>
+          </div>
+          <div class="adm-field">
+            <label>รูปภาพ (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF อัตโนมัติ)</label>
+            <div class="photo-preview-row">
+              ${g.image ? `<img class="photo-thumb" src="${esc(Sec.safeUrl(g.image))}" alt="preview" />` : ""}
+              <input class="adm-input" type="text" data-arr="gallery" data-idx="${i}" data-key="image" value="${esc(g.image || "")}" placeholder="assets/img/..." />
+              <label class="btn btn-ghost btn-sm">
+                ${esc(t.upload_img)}
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-gal="${i}" />
+              </label>
+            </div>
+          </div>
+          ${fieldBi("ป้ายหมวด (TH | EN)", `gallery.${i}.tag`)}
+          ${fieldBi("หัวข้อภาพ (TH | EN)", `gallery.${i}.title`)}
+          ${fieldBi("คำอธิบาย (TH | EN)", `gallery.${i}.caption`, true)}
+        </div>`).join("")}
+
       <h3 class="adm-section-title">ผลงาน / โปรเจกต์ <button type="button" class="btn btn-ghost btn-sm" data-add="projects">${esc(t.add)}</button></h3>
       ${projects.map((p, i) => `
         <div class="adm-card">
@@ -1075,6 +1114,7 @@
       experience: () => ({ period: { th: "2567 – ปัจจุบัน", en: "2024 – Present" }, current: false, title: { th: "ตำแหน่ง", en: "Role" }, org: { th: "องค์กร", en: "Organization" }, points: { th: [], en: [] }, tags: [] }),
       skills: () => ({ group: { th: "กลุ่มทักษะ", en: "Skill Group" }, items: [{ name: "Skill", level: 80 }] }),
       projects: () => ({ emoji: "💻", image: "", title: { th: "ชื่อโปรเจกต์", en: "Project Title" }, desc: { th: "รายละเอียด", en: "Description" }, year: String(new Date().getFullYear()), category: "IT", tags: [], url: "", repo: "" }),
+      gallery: () => ({ image: "", tag: { th: "ภาพกิจกรรม", en: "Showcase" }, title: { th: "ชื่อภาพ / ผลงาน", en: "Photo Title" }, caption: { th: "รายละเอียดสั้นๆ...", en: "Short caption..." } }),
       posts: () => ({ date: new Date().toISOString().slice(0, 10), emoji: "💡", tag: { th: "ไอที", en: "IT" }, title: { th: "หัวข้อบันทึก", en: "Note Title" }, body: { th: "เนื้อหา...", en: "Content..." } }),
       education: () => ({ period: { th: "", en: "" }, degree: { th: "ปริญญา / สาขา", en: "Degree" }, school: { th: "สถาบัน", en: "Institution" } }),
       certifications: () => ({ period: { th: "", en: "" }, degree: { th: "ใบรับรอง", en: "Certification" }, school: { th: "ผู้รับรอง", en: "Issuer" } }),
@@ -1102,7 +1142,7 @@
       };
     });
 
-    // Image uploads (avatar & project covers)
+    // Image uploads (avatar, gallery & project covers)
     $$("[data-upload-target]", body).forEach((inp) => {
       inp.onchange = async () => {
         const file = inp.files?.[0];
@@ -1130,6 +1170,23 @@
           const up = await GH.uploadImageAsset(file, `project-${idx + 1}`, 1200);
           App.setTempImage(up.path, up.previewDataUrl);
           draft.projects[idx].image = up.path;
+          commitDraftChange(true);
+          App.toast(`✓ ${up.path} (${Math.round(up.bytes / 1024)} KB)`);
+        } catch (err) {
+          App.toast(err.message || "Upload failed");
+        }
+      };
+    });
+    $$("[data-upload-gal]", body).forEach((inp) => {
+      inp.onchange = async () => {
+        const file = inp.files?.[0];
+        if (!file) return;
+        const idx = Number(inp.dataset.uploadGal);
+        App.toast(L().uploading);
+        try {
+          const up = await GH.uploadImageAsset(file, `gallery-${idx + 1}`, 1200);
+          App.setTempImage(up.path, up.previewDataUrl);
+          draft.gallery[idx].image = up.path;
           commitDraftChange(true);
           App.toast(`✓ ${up.path} (${Math.round(up.bytes / 1024)} KB)`);
         } catch (err) {

@@ -23,6 +23,7 @@ window.DEFAULT_PROFILE = {
     en: "An IT specialist passionate about photography, AI technology, and caring for dogs & cats — ready for both office and fieldwork 🐶🐱📷",
   },
   photo: "assets/img/avatar.webp",
+  altPhoto: "",
   cvUrl: "",
   available: true,
   defaultPet: "cat",
@@ -249,6 +250,44 @@ window.DEFAULT_PROFILE = {
       repo: "https://github.com/somrakacer45511-ai/proflies",
     },
   ],
+  gallery: [
+    {
+      image: "assets/img/showcase-it.svg",
+      tag: { th: "ไอที · เว็บ · AI", en: "IT · Web · AI" },
+      title: { th: "ดูแลระบบคอมพิวเตอร์ เว็บไซต์ และเครื่องมือ AI", en: "IT Systems, PR Web & Modern AI Workflows" },
+      caption: {
+        th: "ซ่อมบำรุงคอมพิวเตอร์ เครือข่ายอินเทอร์เน็ตเบื้องต้น เว็บไซต์ประชาสัมพันธ์ รวมถึงการเขียน Prompt AI และวิเคราะห์ข้อมูลบน Google Sheets",
+        en: "PC hardware/network troubleshooting, PR web maintenance, AI prompt engineering, and Google Sheets data analysis.",
+      },
+    },
+    {
+      image: "assets/img/showcase-camera.svg",
+      tag: { th: "ถ่ายภาพ & วิดีโอ", en: "Photo & Video" },
+      title: { th: "ถ่ายภาพ ถือกล้อง ตัดต่อคลิป และเจนภาพสื่อ PR", en: "Event Photography, Camera & Short Video PR" },
+      caption: {
+        th: "จัดองค์ประกอบภาพตามข้อกำหนดและโจทย์ของหัวหน้างาน ถ่ายภาพกิจกรรม ตัดต่อวิดีโอคลิปสั้น และเจนภาพประกอบสำหรับประชาสัมพันธ์",
+        en: "Structured photography aligned with supervisor specs, event coverage, short video editing, and AI visual generation.",
+      },
+    },
+    {
+      image: "assets/img/showcase-vet.svg",
+      tag: { th: "สัตวแพทย์สาธารณสุข", en: "Veterinary Care" },
+      title: { th: "สนับสนุนงานสัตวแพทย์ฯ และดูแลน้องหมาน้องแมว", en: "Veterinary Public Health & Companion Pet Care" },
+      caption: {
+        th: "ดูแลสัตว์เลี้ยง รักษาเบื้องต้น และฉีดยาด้วยความเอาใจใส่ ควบคู่กับงานสารสนเทศและงานภาคสนามของสำนักงานสัตวแพทย์สาธารณสุข",
+        en: "Hands-on pet care, basic treatment, and injections paired with IT and media duties at the Office of Veterinary Public Health.",
+      },
+    },
+    {
+      image: "assets/img/showcase-field.svg",
+      tag: { th: "งานภาคสนาม", en: "Field Ready" },
+      title: { th: "จัดห้องประชุม ดูแลความปลอดภัย และออกต่างจังหวัด", en: "Event Setup, Safety & Upcountry Assignments" },
+      caption: {
+        th: "เตรียมความพร้อมห้องประชุม จัดเก็บดูแลอุปกรณ์ไอที-กล้องถ่ายภาพ รักษาความปลอดภัยพื้นที่ และเดินทางปฏิบัติงานต่างจังหวัดได้คล่องตัว",
+        en: "Meeting setup, camera & IT equipment care, site safety support, and reliable upcountry fieldwork travel.",
+      },
+    },
+  ],
   posts: [
     {
       date: "2026-12-22",
@@ -351,6 +390,10 @@ window.UI = {
     pets_zero: "กดทักทายเจ้าของเว็บดูสิ 👋",
     owner_badge: "👑 เจ้าของเว็บไซต์ · สมรักษ์ ดิษสละ",
     owner_pill: "✓ เจ้าของเว็บไซต์ตัวจริง",
+    float_badges: ["📷 ชอบถ่ายภาพ", "💻 IT & AI", "🐾 ดูแลหมาแมว"],
+    portrait_mood_btn: "สลับโทนแสงพื้นหลังรูปโปรไฟล์",
+    portrait_moods: ["โทนสตูดิโอธรรมชาติ", "โทนทองอบอุ่น ✨", "โทนมรกตหรูหรา 💎"],
+    gallery_title: "📷 แกลเลอรีงานไอที ถ่ายภาพ และภาคสนาม (อัปโหลดรูปจริงเพิ่มเติมได้ในหน้า Admin)",
     sound: "เสียง",
     admin_btn: "ผู้ดูแลระบบ",
     admin_unlocked: "แก้ไขข้อมูล",
@@ -438,6 +481,10 @@ window.UI = {
     pets_zero: "Say hello to the owner 👋",
     owner_badge: "👑 Website Owner · Somrak Didsala",
     owner_pill: "✓ Verified Site Owner",
+    float_badges: ["📷 Photography", "💻 IT & AI", "🐾 Pet Care"],
+    portrait_mood_btn: "Cycle portrait lighting backdrop",
+    portrait_moods: ["Natural Studio", "Warm Gold Glow ✨", "Emerald Spotlight 💎"],
+    gallery_title: "📷 IT, Photography & Fieldwork Showcase (upload real photos anytime in Admin)",
     sound: "Sound",
     admin_btn: "Admin",
     admin_unlocked: "Edit Profile",

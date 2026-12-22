@@ -66,6 +66,7 @@
       role: bi(src.role ?? d.role, 160),
       tagline: bi(src.tagline ?? d.tagline, 300),
       photo: safeInputUrl(src.photo),
+      altPhoto: safeInputUrl(src.altPhoto),
       cvUrl: safeInputUrl(src.cvUrl),
       available: src.available !== false,
       defaultPet: src.defaultPet === "dog" ? "dog" : "cat",
@@ -146,6 +147,14 @@
             url: safeInputUrl(p?.url),
             repo: safeInputUrl(p?.repo),
           })).filter((p) => p.title.th || p.title.en)
+        : [],
+      gallery: Array.isArray(src.gallery)
+        ? src.gallery.slice(0, 12).map((g) => ({
+            image: safeInputUrl(g?.image),
+            tag: bi(g?.tag, 50),
+            title: bi(g?.title, 140),
+            caption: bi(g?.caption, 400),
+          })).filter((g) => g.image || g.title.th || g.title.en)
         : [],
       posts: Array.isArray(src.posts)
         ? src.posts.slice(0, 30).map((p) => ({

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" fill="none">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="640" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e3f6ef"/>
+      <stop offset="100%" stop-color="#fff4db"/>
+    </linearGradient>
+    <linearGradient id="scr" x1="150" y1="75" x2="490" y2="275" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#173b33"/>
+      <stop offset="100%" stop-color="#22574b"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" rx="28" fill="url(#bg)"/>
+  <circle cx="96" cy="84" r="54" fill="#ffd97d" opacity=".45"/>
+  <circle cx="556" cy="340" r="68" fill="#88d8b0" opacity=".35"/>
+  <!-- Desk shadow -->
+  <ellipse cx="320" cy="356" rx="210" ry="18" fill="#2b2118" opacity=".12"/>
+  <!-- Monitor stand -->
+  <path d="M292 288h56l12 46h-80l12-46Z" fill="#d9cfc1" stroke="#3b261d" stroke-width="5" stroke-linejoin="round"/>
+  <rect x="242" y="330" width="156" height="16" rx="8" fill="#fff" stroke="#3b261d" stroke-width="5"/>
+  <!-- Monitor frame -->
+  <rect x="130" y="64" width="380" height="232" rx="22" fill="#fff" stroke="#3b261d" stroke-width="6"/>
+  <rect x="148" y="82" width="344" height="196" rx="12" fill="url(#scr)" stroke="#3b261d" stroke-width="4"/>
+  <!-- Code & Web AI layout inside screen -->
+  <circle cx="172" cy="102" r="6" fill="#ff8f6b"/>
+  <circle cx="192" cy="102" r="6" fill="#ffd166"/>
+  <circle cx="212" cy="102" r="6" fill="#70d6a3"/>
+  <rect x="166" y="124" width="174" height="16" rx="8" fill="#70d6a3"/>
+  <rect x="166" y="152" width="132" height="12" rx="6" fill="#a8e6cf" opacity=".8"/>
+  <rect x="166" y="174" width="152" height="12" rx="6" fill="#a8e6cf" opacity=".55"/>
+  <rect x="166" y="206" width="108" height="32" rx="16" fill="#ffd166"/>
+  <!-- Floating AI Sparkle card -->
+  <rect x="358" y="120" width="114" height="122" rx="16" fill="#2d6e5e" stroke="#70d6a3" stroke-width="3"/>
+  <path d="M415 144l7 19 19 7-19 7-7 19-7-19-19-7 19-7 7-19Z" fill="#ffd166"/>
+  <rect x="378" y="204" width="74" height="10" rx="5" fill="#fff" opacity=".85"/>
+  <rect x="390" y="222" width="50" height="8" rx="4" fill="#a8e6cf" opacity=".7"/>
+  <!-- Badge pill -->
+  <rect x="424" y="42" width="144" height="44" rx="22" fill="#ffd166" stroke="#3b261d" stroke-width="5"/>
+  <text x="496" y="70" text-anchor="middle" font-family="system-ui, sans-serif" font-weight="800" font-size="18" fill="#3b261d">IT · WEB · AI</text>
+</svg>

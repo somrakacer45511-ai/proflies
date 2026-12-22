@@ -20,6 +20,8 @@
   let firstRender = true;
   let petCount = parseInt(store.get("petCount", "0"), 10) || 0;
   let soundOn = store.get("sound", "1") === "1";
+  let portraitMood = parseInt(store.get("portraitMood", "0"), 10) || 0;
+  let useAltPhoto = false;
   const tempImageCache = new Map(); // Instant preview before GitHub Pages rebuilds
 
   /* ---------- helpers ---------- */
@@ -108,33 +110,52 @@
   }
 
   const hasOwnerPhoto = () => Boolean(P.photo);
+  function getOwnerHeroSrc() {
+    if (P.altPhoto && useAltPhoto) return { src: resolveImg(P.altPhoto), isCutout: false };
+    if (P.photo === "assets/img/avatar.webp") return { src: "assets/img/avatar-cutout.webp", isCutout: true };
+    return { src: resolveImg(P.photo), isCutout: false };
+  }
+
+  function renderOwnerRingMarkup(heroObj, extraClass = "") {
+    return `<div class="owner-frame${heroObj.isCutout ? " is-cutout" : ""}${extraClass ? ` ${extraClass}` : ""}">
+      <div class="owner-ring-clip"><span class="owner-ring" aria-hidden="true"></span></div>
+      <div class="owner-backdrop" aria-hidden="true"></div>
+      <div class="owner-pop-clip"><img class="owner-photo" src="${esc(heroObj.src)}" alt="${esc(t(P.name))}"></div>
+      <span class="owner-verified" aria-hidden="true">✓</span>
+    </div>`;
+  }
 
   function renderHero() {
     const bm = $("#brand-mark");
-    const hp = $("#hero-photo");
     const fp = $("#formal-portrait");
     const ha = $("#hello-avatar");
+    const fb = $("#hero-float-badges");
     if (P.photo) {
       const src = resolveImg(P.photo);
+      const heroObj = getOwnerHeroSrc();
       if (bm) {
         bm.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
         const bImg = $("img", bm);
         if (bImg) bImg.onerror = () => { bm.textContent = P.initials || "SD"; };
       }
-      if (hp) { hp.hidden = true; hp.innerHTML = ""; }
       if (fp) {
         fp.hidden = false;
-        fp.innerHTML = `<div class="formal-portrait-ring"><img src="${esc(src)}" alt="${esc(t(P.name))}"></div><span class="fp-owner-pill">${esc(ui("owner_pill"))}</span>`;
+        fp.innerHTML = `${renderOwnerRingMarkup(heroObj, "formal-portrait-ring")}<span class="fp-owner-pill">${esc(ui("owner_pill"))}</span>`;
       }
       if (ha) {
         ha.hidden = false;
         ha.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
       }
+      if (fb) {
+        const pills = ui("float_badges") || [];
+        fb.hidden = !pills.length;
+        fb.innerHTML = pills.map((label, i) => `<span class="float-pill float-pill-${i}">${esc(label)}</span>`).join("");
+      }
     } else {
       if (bm) bm.textContent = P.initials || "SD";
-      if (hp) { hp.hidden = true; hp.innerHTML = ""; }
       if (fp) { fp.hidden = true; fp.innerHTML = ""; }
       if (ha) { ha.hidden = true; ha.innerHTML = ""; }
+      if (fb) { fb.hidden = true; fb.innerHTML = ""; }
     }
 
     const badge = $("#status-badge");
@@ -219,6 +240,19 @@
     applyDelays($("#pillars"));
     $("#about-body").hidden = !list.length;
     $("#about-body").innerHTML = list.map((p) => `<p>${esc(p)}</p>`).join("");
+    const sig = $("#about-sig");
+    if (sig) {
+      sig.hidden = !list.length;
+      sig.innerHTML = `<div class="sig-card">
+        <svg class="sig-svg" viewBox="0 0 180 48" aria-hidden="true">
+          <path class="sig-path" d="M8 33c7-18 17-24 18-13 2 11-11 21-3 22 7 1 20-18 27-19 5-1 4 13 9 13s12-12 18-12c5 0 4 11 10 11 7 0 12-16 19-16 5 0 2 14 9 14 8 0 14-11 20-11 5 0 7 9 13 8 8-1 16-9 22-6"/>
+        </svg>
+        <div class="sig-meta">
+          <strong>${esc(t(P.name))}</strong>
+          <small>${esc(ui("owner_pill"))}</small>
+        </div>
+      </div>`;
+    }
   }
 
   function renderExperience() {
@@ -261,7 +295,8 @@
 
   function renderProjects() {
     const list = P.projects || [];
-    $("#projects").hidden = !list.length;
+    const gal = P.gallery || [];
+    $("#projects").hidden = !(list.length || gal.length);
     const cats = [...new Set(list.map((p) => p.category).filter(Boolean))];
     if (filter !== "__all" && !cats.includes(filter)) filter = "__all";
     const filters = $("#project-filters");
@@ -269,6 +304,7 @@
     filters.innerHTML = [["__all", ui("all")], ...cats.map((c) => [c, c])]
       .map(([v, l]) => `<button type="button" data-filter="${esc(v)}" aria-pressed="${v === filter}">${esc(l)}</button>`).join("");
 
+    $("#projects-grid").hidden = !list.length;
     $("#projects-grid").innerHTML = list.map((p, i) => {
       const title = t(p.title);
       const cover = p.image
@@ -290,6 +326,27 @@
         </div></article>`;
     }).join("");
     applyDelays($("#projects-grid"));
+
+    const gh = $("#gallery-heading"), gg = $("#gallery-grid");
+    if (gh && gg) {
+      gh.hidden = !gal.length;
+      gg.hidden = !gal.length;
+      gg.innerHTML = gal.map((g, i) => {
+        const title = t(g.title);
+        const tag = t(g.tag);
+        return `<button type="button" class="gallery-card tilt reveal" data-gallery-idx="${i}" data-d="${((i % 2) * 0.08).toFixed(2)}">
+          <div class="gallery-media">
+            ${tag ? `<span class="gallery-tag">${esc(tag)}</span>` : ""}
+            ${g.image ? `<img src="${esc(resolveImg(g.image))}" alt="${esc(title)}" loading="lazy">` : ""}
+          </div>
+          <div class="gallery-body">
+            <h4>${esc(title)}</h4>
+            ${t(g.caption) ? `<p>${esc(t(g.caption))}</p>` : ""}
+          </div>
+        </button>`;
+      }).join("");
+      applyDelays(gg);
+    }
   }
 
   function renderNotes() {
@@ -383,6 +440,20 @@
   }
   function closeNoteModal() { $("#note-modal").hidden = true; }
 
+  function openGalleryModal(idx) {
+    const g = (P.gallery || [])[idx];
+    if (!g) return;
+    const title = t(g.title);
+    const media = $("#gm-media");
+    if (media) media.innerHTML = g.image ? `<img src="${esc(resolveImg(g.image))}" alt="${esc(title)}">` : "";
+    $("#gm-tag").textContent = t(g.tag) || "";
+    $("#gm-title").textContent = title;
+    $("#gm-caption").textContent = t(g.caption) || "";
+    $("#gallery-modal").hidden = false;
+    $("#gm-close").focus();
+  }
+  function closeGalleryModal() { const m = $("#gallery-modal"); if (m) m.hidden = true; }
+
   /* ---------- mascot behaviour ---------- */
   let lastLine = -1;
   const bubble = $("#bubble");
@@ -402,10 +473,10 @@
   function mountMascot() {
     const m = $("#mascot");
     if (hasOwnerPhoto()) {
-      const src = resolveImg(P.photo);
+      const heroObj = getOwnerHeroSrc();
       m.classList.add("is-owner");
       m.setAttribute("aria-label", ui("pets_zero"));
-      m.innerHTML = `<div class="owner-frame"><img class="owner-photo" src="${esc(src)}" alt="${esc(t(P.name))}"><span class="owner-verified" aria-hidden="true">✓</span></div><div class="owner-badge"><span>${esc(ui("owner_badge"))}</span></div>`;
+      m.innerHTML = `${renderOwnerRingMarkup(heroObj)}<div class="owner-badge"><span>${esc(ui("owner_badge"))}</span></div>`;
       const oImg = $(".owner-photo", m);
       if (oImg) {
         oImg.onerror = () => {
@@ -418,10 +489,17 @@
       m.setAttribute("aria-label", "Pet the mascot");
       m.innerHTML = pet === "dog" ? DOG : CAT;
     }
+    const pmBtn = $("#portrait-mood-btn");
+    if (pmBtn) {
+      pmBtn.hidden = !hasOwnerPhoto();
+      pmBtn.title = ui("portrait_mood_btn");
+      pmBtn.setAttribute("aria-label", ui("portrait_mood_btn"));
+    }
     $("#pet-toggle-emoji").textContent = "🎨";
     $("#pet-toggle").setAttribute("aria-label", ui(pet === "dog" ? "pet_to_cat" : "pet_to_dog"));
     $("#pet-toggle").title = ui(pet === "dog" ? "pet_to_cat" : "pet_to_dog");
     root.dataset.pet = pet;
+    root.dataset.portraitMood = String(portraitMood);
     say(randomLine());
   }
 
@@ -567,13 +645,26 @@
     document.addEventListener("pointermove", (e) => {
       if (e.pointerType !== "mouse") return;
       const el = e.target.closest && e.target.closest(".tilt");
-      $$(".tilt.is-tilting").forEach((x) => { if (x !== el) { x.classList.remove("is-tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); } });
+      $$(".tilt.is-tilting").forEach((x) => {
+        if (x !== el) {
+          x.classList.remove("is-tilting");
+          x.style.removeProperty("--rx");
+          x.style.removeProperty("--ry");
+          x.style.removeProperty("--mx");
+          x.style.removeProperty("--my");
+        }
+      });
       if (!el) return;
       const r = el.getBoundingClientRect();
-      const nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
+      const pxPos = (e.clientX - r.left) / r.width;
+      const pyPos = (e.clientY - r.top) / r.height;
+      const nx = pxPos - 0.5, ny = pyPos - 0.5;
+      const amp = el.id === "hero-stage" ? 3.5 : 7;
       el.classList.add("is-tilting");
-      el.style.setProperty("--ry", `${(nx * 7).toFixed(2)}deg`);
-      el.style.setProperty("--rx", `${(-ny * 7).toFixed(2)}deg`);
+      el.style.setProperty("--ry", `${(nx * amp).toFixed(2)}deg`);
+      el.style.setProperty("--rx", `${(-ny * amp).toFixed(2)}deg`);
+      el.style.setProperty("--mx", `${(pxPos * 100).toFixed(1)}%`);
+      el.style.setProperty("--my", `${(pyPos * 100).toFixed(1)}%`);
     }, { passive: true });
   }
 
@@ -707,6 +798,31 @@
       burst(e.clientX, e.clientY, hasOwnerPhoto() ? ["🎨", "✨", "⭐"] : (pet === "dog" ? ["🐶", "🦴", "🐾"] : ["🐱", "🐟", "🐾"]), 8);
     });
     $("#mascot").addEventListener("click", petMascot);
+    $("#mascot").addEventListener("mouseenter", () => {
+      if (P.altPhoto && !useAltPhoto) { useAltPhoto = true; mountMascot(); }
+    });
+    $("#mascot").addEventListener("mouseleave", () => {
+      if (P.altPhoto && useAltPhoto) { useAltPhoto = false; mountMascot(); }
+    });
+    $("#portrait-mood-btn")?.addEventListener("click", (e) => {
+      if (P.altPhoto) useAltPhoto = !useAltPhoto;
+      portraitMood = (portraitMood + 1) % 3;
+      store.set("portraitMood", String(portraitMood));
+      root.dataset.portraitMood = String(portraitMood);
+      if (P.altPhoto) {
+        const heroObj = getOwnerHeroSrc();
+        const f = $(".owner-frame");
+        if (f) {
+          f.classList.toggle("is-cutout", heroObj.isCutout);
+          const im = $(".owner-photo", f);
+          if (im) im.src = heroObj.src;
+        }
+      }
+      playSound();
+      const moods = ui("portrait_moods") || [];
+      if (moods[portraitMood]) toast(`✨ ${moods[portraitMood]}`);
+      burst(e.clientX, e.clientY, ["✨", "📷", "🎨"], 7);
+    });
     $("#sound-toggle").addEventListener("click", () => {
       soundOn = !soundOn; store.set("sound", soundOn ? "1" : "0");
       $("#sound-toggle").textContent = soundOn ? "🔊" : "🔇";
@@ -738,6 +854,7 @@
         closeMenu();
         closeProjectModal();
         closeNoteModal();
+        closeGalleryModal();
       }
     });
     document.addEventListener("click", (e) => { if (nav.classList.contains("is-open") && !nav.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(); });
@@ -756,6 +873,13 @@
     });
     $("#pm-close").addEventListener("click", closeProjectModal);
     $("#project-modal").addEventListener("click", (e) => { if (e.target === $("#project-modal")) closeProjectModal(); });
+
+    $("#gallery-grid")?.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-gallery-idx]");
+      if (card) openGalleryModal(Number(card.dataset.galleryIdx));
+    });
+    $("#gm-close")?.addEventListener("click", closeGalleryModal);
+    $("#gallery-modal")?.addEventListener("click", (e) => { if (e.target === $("#gallery-modal")) closeGalleryModal(); });
 
     $("#notes-grid")?.addEventListener("click", (e) => {
       const card = e.target.closest("[data-note-idx]");
