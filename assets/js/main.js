@@ -107,27 +107,32 @@
     }
   }
 
+  const hasOwnerPhoto = () => Boolean(P.photo);
+
   function renderHero() {
+    const bm = $("#brand-mark");
     const hp = $("#hero-photo");
     const fp = $("#formal-portrait");
     const ha = $("#hello-avatar");
     if (P.photo) {
       const src = resolveImg(P.photo);
-      hp.hidden = false;
-      hp.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
-      const img = $("img", hp);
-      if (img) img.onerror = () => { hp.hidden = true; hp.innerHTML = ""; };
+      if (bm) {
+        bm.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
+        const bImg = $("img", bm);
+        if (bImg) bImg.onerror = () => { bm.textContent = P.initials || "SD"; };
+      }
+      if (hp) { hp.hidden = true; hp.innerHTML = ""; }
       if (fp) {
         fp.hidden = false;
-        fp.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
+        fp.innerHTML = `<div class="formal-portrait-ring"><img src="${esc(src)}" alt="${esc(t(P.name))}"></div><span class="fp-owner-pill">${esc(ui("owner_pill"))}</span>`;
       }
       if (ha) {
         ha.hidden = false;
         ha.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
       }
     } else {
-      hp.hidden = true;
-      hp.innerHTML = "";
+      if (bm) bm.textContent = P.initials || "SD";
+      if (hp) { hp.hidden = true; hp.innerHTML = ""; }
       if (fp) { fp.hidden = true; fp.innerHTML = ""; }
       if (ha) { ha.hidden = true; ha.innerHTML = ""; }
     }
@@ -386,7 +391,8 @@
     bubble.classList.remove("is-pop"); void bubble.offsetWidth; bubble.classList.add("is-pop");
   }
   function randomLine() {
-    const lines = ui(pet === "dog" ? "lines_dog" : "lines_cat");
+    const key = hasOwnerPhoto() ? "lines_owner" : (pet === "dog" ? "lines_dog" : "lines_cat");
+    const lines = ui(key);
     let i; do { i = Math.floor(Math.random() * lines.length); } while (i === lastLine && lines.length > 1);
     lastLine = i; return lines[i];
   }
@@ -394,8 +400,25 @@
     $("#pet-count").textContent = petCount ? ui("pets").replace("{n}", petCount) : ui("pets_zero");
   }
   function mountMascot() {
-    $("#mascot").innerHTML = pet === "dog" ? DOG : CAT;
-    $("#pet-toggle-emoji").textContent = pet === "dog" ? "🐱" : "🐶";
+    const m = $("#mascot");
+    if (hasOwnerPhoto()) {
+      const src = resolveImg(P.photo);
+      m.classList.add("is-owner");
+      m.setAttribute("aria-label", ui("pets_zero"));
+      m.innerHTML = `<div class="owner-frame"><img class="owner-photo" src="${esc(src)}" alt="${esc(t(P.name))}"><span class="owner-verified" aria-hidden="true">✓</span></div><div class="owner-badge"><span>${esc(ui("owner_badge"))}</span></div>`;
+      const oImg = $(".owner-photo", m);
+      if (oImg) {
+        oImg.onerror = () => {
+          m.classList.remove("is-owner");
+          m.innerHTML = pet === "dog" ? DOG : CAT;
+        };
+      }
+    } else {
+      m.classList.remove("is-owner");
+      m.setAttribute("aria-label", "Pet the mascot");
+      m.innerHTML = pet === "dog" ? DOG : CAT;
+    }
+    $("#pet-toggle-emoji").textContent = "🎨";
     $("#pet-toggle").setAttribute("aria-label", ui(pet === "dog" ? "pet_to_cat" : "pet_to_dog"));
     $("#pet-toggle").title = ui(pet === "dog" ? "pet_to_cat" : "pet_to_dog");
     root.dataset.pet = pet;
@@ -420,7 +443,19 @@
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === "suspended") actx.resume();
       const now = actx.currentTime;
-      if (pet === "cat") {
+      if (hasOwnerPhoto()) {
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const o = actx.createOscillator(), g = actx.createGain();
+          o.type = "triangle";
+          o.connect(g); g.connect(actx.destination);
+          const t0 = now + idx * 0.065;
+          o.frequency.setValueAtTime(freq, t0);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(0.11, t0 + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+          o.start(t0); o.stop(t0 + 0.24);
+        });
+      } else if (pet === "cat") {
         const g = actx.createGain(); g.connect(actx.destination);
         const o = actx.createOscillator(); o.connect(g);
         o.type = "triangle";
@@ -477,9 +512,10 @@
     say(randomLine()); playSound();
     const r = m.getBoundingClientRect();
     const x = e && e.clientX ? e.clientX : r.left + r.width / 2, y = e && e.clientY ? e.clientY : r.top + r.height / 3;
-    burst(x, y, pet === "dog" ? ["❤️", "🦴", "🐾", "💛"] : ["❤️", "🐟", "🐾", "💕"], 9);
+    const emojis = hasOwnerPhoto() ? ["👋", "✨", "💻", "📷", "🐾"] : (pet === "dog" ? ["❤️", "🦴", "🐾", "💛"] : ["❤️", "🐟", "🐾", "💕"]);
+    burst(x, y, emojis, 9);
     const ms = (UI[lang].milestones || {})[petCount];
-    if (ms) { toast(ms); rainPaws(["🐾", "❤️"], 24); }
+    if (ms) { toast(ms); rainPaws(hasOwnerPhoto() ? ["✨", "👋", "🐾"] : ["🐾", "❤️"], 24); }
   }
 
   /* ---------- decorations ---------- */
@@ -612,7 +648,7 @@
     root.lang = lang;
     $$(".lang-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
     renderBindings(); renderHero(); renderAbout(); renderExperience(); renderSkills(); renderProjects(); renderNotes(); renderEducation(); renderContact();
-    finalizeSections(); updateCount(); startRotator(); syncStyleUI();
+    mountMascot(); finalizeSections(); updateCount(); startRotator(); syncStyleUI();
     $("#sound-toggle").textContent = soundOn ? "🔊" : "🔇";
     $("#sound-toggle").setAttribute("aria-pressed", String(soundOn));
     $("#sound-toggle").setAttribute("aria-label", ui("sound"));
@@ -632,7 +668,6 @@
         window.PROFILE = P;
         if (!store.get("pet", "") && (P.defaultPet === "dog" || P.defaultPet === "cat")) {
           pet = P.defaultPet;
-          mountMascot();
         }
         if (!store.get("style", "") && (P.defaultStyle === "formal" || P.defaultStyle === "cute")) {
           root.dataset.style = P.defaultStyle;
@@ -647,7 +682,7 @@
     $$(".lang-switch button").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.lang === lang) return;
       lang = b.dataset.lang; store.set("lang", lang);
-      renderAll(); mountMascot();
+      renderAll();
       window.dispatchEvent(new CustomEvent("profile:lang", { detail: { lang } }));
     }));
 
@@ -669,7 +704,7 @@
     $("#pet-toggle").addEventListener("click", (e) => {
       pet = pet === "dog" ? "cat" : "dog"; store.set("pet", pet);
       mountMascot(); playSound();
-      burst(e.clientX, e.clientY, pet === "dog" ? ["🐶", "🦴", "🐾"] : ["🐱", "🐟", "🐾"], 8);
+      burst(e.clientX, e.clientY, hasOwnerPhoto() ? ["🎨", "✨", "⭐"] : (pet === "dog" ? ["🐶", "🦴", "🐾"] : ["🐱", "🐟", "🐾"]), 8);
     });
     $("#mascot").addEventListener("click", petMascot);
     $("#sound-toggle").addEventListener("click", () => {
@@ -757,7 +792,6 @@
       window.PROFILE = P;
       if (opts.applyPet && (P.defaultPet === "dog" || P.defaultPet === "cat")) {
         pet = P.defaultPet;
-        mountMascot();
       }
       if (opts.applyStyle && (P.defaultStyle === "formal" || P.defaultStyle === "cute")) {
         root.dataset.style = P.defaultStyle;
@@ -774,7 +808,6 @@
   $("#year").textContent = new Date().getFullYear();
   buildDecor();
   renderAll();
-  mountMascot();
   setupEvents();
   setupScrollSpy();
   setupPawTrail();
