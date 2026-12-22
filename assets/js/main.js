@@ -110,19 +110,35 @@
   }
 
   const hasOwnerPhoto = () => Boolean(P.photo);
-  function getOwnerHeroSrc() {
-    if (P.altPhoto && useAltPhoto) return { src: resolveImg(P.altPhoto), isCutout: false };
-    if (P.photo === "assets/img/avatar.webp") return { src: "assets/img/avatar-cutout.webp", isCutout: true };
-    return { src: resolveImg(P.photo), isCutout: false };
+  function getOwnerHeroSrc(allowAlt = true) {
+    if (allowAlt && P.altPhoto && useAltPhoto) {
+      const src = resolveImg(P.altPhoto);
+      return { src, isCutout: false, isSticker: /sticker/i.test(src) };
+    }
+    if (P.photo === "assets/img/avatar.webp") return { src: "assets/img/avatar-cutout.webp", isCutout: true, isSticker: false };
+    const src = resolveImg(P.photo);
+    return { src, isCutout: false, isSticker: /sticker/i.test(src) };
   }
 
   function renderOwnerRingMarkup(heroObj, extraClass = "") {
-    return `<div class="owner-frame${heroObj.isCutout ? " is-cutout" : ""}${extraClass ? ` ${extraClass}` : ""}">
+    return `<div class="owner-frame${heroObj.isCutout ? " is-cutout" : ""}${heroObj.isSticker ? " is-sticker" : ""}${extraClass ? ` ${extraClass}` : ""}">
       <div class="owner-ring-clip"><span class="owner-ring" aria-hidden="true"></span></div>
       <div class="owner-backdrop" aria-hidden="true"></div>
       <div class="owner-pop-clip"><img class="owner-photo" src="${esc(heroObj.src)}" alt="${esc(t(P.name))}"></div>
       <span class="owner-verified" aria-hidden="true">✓</span>
     </div>`;
+  }
+
+  function syncOwnerPortraitView() {
+    const heroObj = getOwnerHeroSrc();
+    const f = $("#mascot .owner-frame");
+    if (!f) { mountMascot(); return; }
+    f.classList.toggle("is-cutout", heroObj.isCutout);
+    f.classList.toggle("is-sticker", heroObj.isSticker);
+    const im = $(".owner-photo", f);
+    if (im && im.getAttribute("src") !== heroObj.src) im.src = heroObj.src;
+    const label = $("#mascot .owner-badge span");
+    if (label) label.textContent = heroObj.isSticker ? (ui("sticker_hero_label") || t(P.name)) : t(P.name);
   }
 
   function renderHero() {
@@ -240,6 +256,8 @@
     applyDelays($("#pillars"));
     $("#about-body").hidden = !list.length;
     $("#about-body").innerHTML = list.map((p) => `<p>${esc(p)}</p>`).join("");
+    const as = $("#about-sticker");
+    if (as) as.hidden = !list.length;
     const sig = $("#about-sig");
     if (sig) {
       sig.hidden = !list.length;
@@ -797,31 +815,47 @@
       mountMascot(); playSound();
       burst(e.clientX, e.clientY, hasOwnerPhoto() ? ["🎨", "✨", "⭐"] : (pet === "dog" ? ["🐶", "🦴", "🐾"] : ["🐱", "🐟", "🐾"]), 8);
     });
+    let hoverAltPreview = false;
     $("#mascot").addEventListener("click", petMascot);
     $("#mascot").addEventListener("mouseenter", () => {
-      if (P.altPhoto && !useAltPhoto) { useAltPhoto = true; mountMascot(); }
+      if (P.altPhoto && !useAltPhoto) {
+        hoverAltPreview = true;
+        useAltPhoto = true;
+        syncOwnerPortraitView();
+      }
     });
     $("#mascot").addEventListener("mouseleave", () => {
-      if (P.altPhoto && useAltPhoto) { useAltPhoto = false; mountMascot(); }
+      if (hoverAltPreview) {
+        hoverAltPreview = false;
+        useAltPhoto = false;
+        syncOwnerPortraitView();
+      }
     });
     $("#portrait-mood-btn")?.addEventListener("click", (e) => {
+      hoverAltPreview = false;
       if (P.altPhoto) useAltPhoto = !useAltPhoto;
       portraitMood = (portraitMood + 1) % 3;
       store.set("portraitMood", String(portraitMood));
       root.dataset.portraitMood = String(portraitMood);
-      if (P.altPhoto) {
-        const heroObj = getOwnerHeroSrc();
-        const f = $(".owner-frame");
-        if (f) {
-          f.classList.toggle("is-cutout", heroObj.isCutout);
-          const im = $(".owner-photo", f);
-          if (im) im.src = heroObj.src;
-        }
-      }
+      if (P.altPhoto) syncOwnerPortraitView();
       playSound();
       const moods = ui("portrait_moods") || [];
-      if (moods[portraitMood]) toast(`✨ ${moods[portraitMood]}`);
+      if (P.altPhoto && useAltPhoto && ui("sticker_hero_label")) toast(`✨ ${ui("sticker_hero_label")}`);
+      else if (moods[portraitMood]) toast(`✨ ${moods[portraitMood]}`);
       burst(e.clientX, e.clientY, ["✨", "📷", "🎨"], 7);
+    });
+    $("#about-sticker")?.addEventListener("click", (e) => {
+      const card = e.currentTarget;
+      card.classList.remove("is-happy");
+      void card.offsetWidth;
+      card.classList.add("is-happy");
+      setTimeout(() => card.classList.remove("is-happy"), 600);
+      playSound();
+      if (ui("sticker_toast")) toast(ui("sticker_toast"));
+      const r = card.getBoundingClientRect();
+      const x = e.clientX || (r.left + r.width / 2);
+      const y = e.clientY || (r.top + r.height / 2);
+      burst(x, y, ["🛠️", "💻", "✨", "⚡"], 9);
     });
     $("#sound-toggle").addEventListener("click", () => {
       soundOn = !soundOn; store.set("sound", soundOn ? "1" : "0");
