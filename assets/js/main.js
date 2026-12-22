@@ -22,6 +22,7 @@
   let soundOn = store.get("sound", "1") === "1";
   let portraitMood = parseInt(store.get("portraitMood", "0"), 10) || 0;
   let useAltPhoto = false;
+  let stickerIdx = 0;
   const tempImageCache = new Map(); // Instant preview before GitHub Pages rebuilds
 
   /* ---------- helpers ---------- */
@@ -234,6 +235,19 @@
     $$("[data-d]", container).forEach((el) => el.style.setProperty("--d", `${el.dataset.d}s`));
   }
 
+  function syncAboutSticker() {
+    const deck = ui("sticker_deck");
+    const list = Array.isArray(deck) && deck.length
+      ? deck
+      : [{ src: "assets/img/sticker-tech.webp", tag: ui("sticker_tag"), toast: ui("sticker_toast") }];
+    const entry = list[stickerIdx % list.length];
+    const tagEl = $("#about-sticker-tag");
+    const imgEl = $("#about-sticker-img");
+    if (tagEl) tagEl.textContent = entry.tag || ui("sticker_tag");
+    if (imgEl && imgEl.getAttribute("src") !== entry.src) imgEl.src = entry.src;
+    return entry;
+  }
+
   function renderAbout() {
     const paras = t(P.about) || [];
     const list = Array.isArray(paras) ? paras : [paras];
@@ -257,7 +271,10 @@
     $("#about-body").hidden = !list.length;
     $("#about-body").innerHTML = list.map((p) => `<p>${esc(p)}</p>`).join("");
     const as = $("#about-sticker");
-    if (as) as.hidden = !list.length;
+    if (as) {
+      as.hidden = !list.length;
+      if (list.length) syncAboutSticker();
+    }
     const sig = $("#about-sig");
     if (sig) {
       sig.hidden = !list.length;
@@ -845,17 +862,21 @@
       burst(e.clientX, e.clientY, ["✨", "📷", "🎨"], 7);
     });
     $("#about-sticker")?.addEventListener("click", (e) => {
+      const deck = ui("sticker_deck");
+      const len = Array.isArray(deck) && deck.length ? deck.length : 1;
+      stickerIdx = (stickerIdx + 1) % len;
+      const entry = syncAboutSticker();
       const card = e.currentTarget;
       card.classList.remove("is-happy");
       void card.offsetWidth;
       card.classList.add("is-happy");
       setTimeout(() => card.classList.remove("is-happy"), 600);
       playSound();
-      if (ui("sticker_toast")) toast(ui("sticker_toast"));
+      if (entry.toast || ui("sticker_toast")) toast(entry.toast || ui("sticker_toast"));
       const r = card.getBoundingClientRect();
       const x = e.clientX || (r.left + r.width / 2);
       const y = e.clientY || (r.top + r.height / 2);
-      burst(x, y, ["🛠️", "💻", "✨", "⚡"], 9);
+      burst(x, y, ["🛠️", "💡", "💻", "✨", "👍"], 9);
     });
     $("#sound-toggle").addEventListener("click", () => {
       soundOn = !soundOn; store.set("sound", soundOn ? "1" : "0");
