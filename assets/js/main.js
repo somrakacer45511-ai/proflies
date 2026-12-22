@@ -1,8 +1,8 @@
 (function () {
   "use strict";
 
-  const P = window.PROFILE || {};
   const UI = window.UI || {};
+  const Sec = window.Security;
   const root = document.documentElement;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
@@ -13,20 +13,26 @@
     set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
   };
 
+  let P = Sec.validateProfile(window.PROFILE || window.DEFAULT_PROFILE || {});
   let lang = UI[root.lang] ? root.lang : "th";
   let pet = root.dataset.pet === "dog" ? "dog" : "cat";
   let filter = "__all";
   let firstRender = true;
   let petCount = parseInt(store.get("petCount", "0"), 10) || 0;
   let soundOn = store.get("sound", "1") === "1";
+  const tempImageCache = new Map(); // Instant preview before GitHub Pages rebuilds
 
   /* ---------- helpers ---------- */
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const esc = Sec.esc;
+  const safeUrl = Sec.safeUrl;
+  const resolveImg = (src) => tempImageCache.get(src) || safeUrl(src);
   const t = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v[lang] ?? v.th ?? v.en ?? "" : v ?? "");
   const ui = (k) => { const v = (UI[lang] && UI[lang][k]) ?? (UI.th && UI.th[k]); return v ?? ""; };
-  const safeUrl = (u) => (/^(https?:|mailto:|tel:|\/|\.|#|assets\/)/i.test(u || "") ? u : "#");
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const setStyleVars = (el, vars) => {
+    for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, String(v));
+  };
 
   const ICONS = {
     github: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
@@ -84,22 +90,32 @@
     document.title = `${t(P.name)} · ${t(P.role)} 🐾`;
     const desc = $('meta[name="description"]');
     if (desc) desc.setAttribute("content", `${t(P.tagline)}`);
+
+    const upd = $("#footer-updated");
+    if (upd) {
+      if (P.updatedAt) {
+        const dt = new Date(P.updatedAt);
+        const formatted = Number.isNaN(dt.getTime())
+          ? ""
+          : dt.toLocaleDateString(lang === "th" ? "th-TH" : "en-US", { year: "numeric", month: "short", day: "numeric" });
+        upd.textContent = formatted ? `· ${lang === "th" ? "อัปเดต" : "Updated"} ${formatted}` : "";
+      } else {
+        upd.textContent = "";
+      }
+    }
   }
 
   function renderHero() {
-    const bm = $(".brand-mark");
-    if (P.photo && bm) {
-      let img = $("img", bm);
-      if (!img) {
-        img = new Image();
-        img.src = safeUrl(P.photo);
-        img.alt = t(P.name);
-        img.onerror = () => { img.remove(); bm.textContent = P.initials || "🐾"; };
-        bm.textContent = "";
-        bm.appendChild(img);
-      } else {
-        img.alt = t(P.name);
-      }
+    const hp = $("#hero-photo");
+    if (P.photo) {
+      const src = resolveImg(P.photo);
+      hp.hidden = false;
+      hp.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
+      const img = $("img", hp);
+      if (img) img.onerror = () => { hp.hidden = true; hp.innerHTML = ""; };
+    } else {
+      hp.hidden = true;
+      hp.innerHTML = "";
     }
 
     const badge = $("#status-badge");
@@ -108,7 +124,7 @@
 
     const c = P.contact || {};
     const extraFacts = [];
-    if (c.location) extraFacts.push({ icon: "location", label: { th: "ที่อยู่", en: "Location" }, value: c.location });
+    if (t(c.location)) extraFacts.push({ icon: "location", label: { th: "ที่อยู่", en: "Location" }, value: c.location });
     if (c.email) extraFacts.push({ icon: "email", label: { th: "อีเมล", en: "Email" }, value: c.email, url: `mailto:${c.email}` });
     if (c.phone) extraFacts.push({ icon: "phone", label: { th: "โทรศัพท์", en: "Phone" }, value: c.phone, url: `tel:${String(c.phone).replace(/[^\d+]/g, "")}` });
 
@@ -124,11 +140,22 @@
       .join("");
 
     const cv = $("#cta-cv");
-    cv.hidden = !P.cvUrl;
-    if (P.cvUrl) { cv.href = safeUrl(P.cvUrl); cv.setAttribute("download", ""); }
+    const cvLabel = $("#cta-cv-label");
+    if (P.cvUrl) {
+      cv.href = safeUrl(P.cvUrl);
+      cv.setAttribute("download", "");
+      cv.onclick = null;
+      cvLabel.textContent = ui("cta_cv");
+    } else {
+      cv.href = "#print-cv";
+      cv.removeAttribute("download");
+      cv.onclick = (e) => { e.preventDefault(); window.print(); };
+      cvLabel.textContent = ui("cta_print_cv");
+    }
 
     const socials = (P.socials || []).filter((s) => s.url).map((s) =>
-      `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" aria-label="${esc(s.type)}" title="${esc(s.type)}">${icon(s.type)}</a></li>`).join("");
+      `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" aria-label="${esc(s.type)}" title="${esc(s.type)}">${icon(s.type)}</a></li>`
+    ).join("");
     $("#hero-socials").innerHTML = socials;
     $("#contact-socials").innerHTML = socials;
 
@@ -136,11 +163,15 @@
     $("#stats").hidden = !stats.length;
     $("#stats").innerHTML = stats.map((s) => `<div class="stat"><div class="stat-value">${esc(s.value)}</div><div class="stat-label">${esc(t(s.label))}</div></div>`).join("");
 
-    const words = (ui("marquee") || []);
+    const words = ui("marquee") || [];
     if (words.length) {
       const set = words.map((w) => `<span>${esc(w)}</span><span>🐾</span>`).join("");
       $("#marquee").innerHTML = set.repeat(4);
     }
+  }
+
+  function applyDelays(container) {
+    $$("[data-d]", container).forEach((el) => el.style.setProperty("--d", `${el.dataset.d}s`));
   }
 
   function renderAbout() {
@@ -149,7 +180,9 @@
     const likes = P.likes || [];
     $("#about").hidden = !(list.length || likes.length);
     $("#pillars").innerHTML = likes
-      .map((l, i) => `<div class="pillar tilt reveal" style="--d:${i * 0.08}s"><span class="pillar-emoji">${esc(l.emoji)}</span><h3>${esc(t(l.title))}</h3><p>${esc(t(l.text))}</p></div>`).join("");
+      .map((l, i) => `<div class="pillar tilt reveal" data-d="${(i * 0.08).toFixed(2)}"><span class="pillar-emoji">${esc(l.emoji)}</span><h3>${esc(t(l.title))}</h3><p>${esc(t(l.text))}</p></div>`)
+      .join("");
+    applyDelays($("#pillars"));
     $("#about-body").hidden = !list.length;
     $("#about-body").innerHTML = list.map((p) => `<p>${esc(p)}</p>`).join("");
   }
@@ -159,10 +192,10 @@
     $("#experience").hidden = !list.length;
     $("#timeline").innerHTML = list.map((x, i) => {
       const pts = t(x.points) || [];
-      const period = x.period ? esc(t(x.period)) : "";
+      const period = t(x.period) ? esc(t(x.period)) : "";
       const cur = x.current ? `<div class="chip tl-current">${esc(ui("current"))}</div>` : "";
       const hasLeft = period || cur;
-      return `<li class="tl-item reveal${hasLeft ? "" : " no-period"}" style="--d:${i * 0.06}s">
+      return `<li class="tl-item reveal${hasLeft ? "" : " no-period"}" data-d="${(i * 0.06).toFixed(2)}">
         ${hasLeft ? `<div class="tl-period">${period}${cur}</div>` : ""}
         <div>
           <h3 class="tl-title">${esc(t(x.title))}</h3>
@@ -171,6 +204,7 @@
           ${x.tags?.length ? `<div class="tags">${x.tags.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}</div>` : ""}
         </div></li>`;
     }).join("");
+    applyDelays($("#timeline"));
   }
 
   function renderSkills() {
@@ -181,12 +215,14 @@
       const bars = items.filter((s) => typeof s.level === "number").map((s) => {
         const lv = Math.max(0, Math.min(100, s.level));
         return `<div class="skill"><div class="skill-row"><span>${esc(t(s.name))}</span><span class="skill-lv">${lv}%</span></div>
-          <div class="bar" role="progressbar" aria-valuenow="${lv}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t(s.name))}"><span style="--w:${lv}%"></span></div></div>`;
+          <div class="bar" role="progressbar" aria-valuenow="${lv}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t(s.name))}"><span data-w="${lv}%"></span></div></div>`;
       }).join("");
       const tagged = items.filter((s) => typeof s.level !== "number");
       const tags = tagged.length ? `<div class="skill-tags">${tagged.map((s) => `<span>${esc(t(s.name))}</span>`).join("")}</div>` : "";
-      return `<div class="skill-group tilt reveal" style="--d:${i * 0.08}s"><h3>${esc(t(g.group))}</h3>${bars}${tags}</div>`;
+      return `<div class="skill-group tilt reveal" data-d="${(i * 0.08).toFixed(2)}"><h3>${esc(t(g.group))}</h3>${bars}${tags}</div>`;
     }).join("");
+    applyDelays($("#skills-grid"));
+    $$("#skills-grid .bar span[data-w]").forEach((el) => el.style.setProperty("--w", el.dataset.w));
   }
 
   function renderProjects() {
@@ -201,13 +237,16 @@
 
     $("#projects-grid").innerHTML = list.map((p, i) => {
       const title = t(p.title);
-      const cover = p.image ? `<img src="${esc(safeUrl(p.image))}" alt="${esc(title)}" loading="lazy">` : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`;
+      const cover = p.image
+        ? `<img src="${esc(resolveImg(p.image))}" alt="${esc(title)}" loading="lazy">`
+        : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`;
       const links = [
         p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
         p.repo && `<a href="${esc(safeUrl(p.repo))}" target="_blank" rel="noopener">${esc(ui("code"))} ${icon("github")}</a>`,
+        `<button type="button" class="project-more" data-project-idx="${i}">${esc(ui("details"))}</button>`,
       ].filter(Boolean);
       const hidden = filter !== "__all" && p.category !== filter;
-      return `<article class="project tilt reveal${hidden ? " is-hidden" : ""}" data-category="${esc(p.category || "")}" style="--d:${(i % 3) * 0.08}s">
+      return `<article class="project tilt reveal${hidden ? " is-hidden" : ""}" data-category="${esc(p.category || "")}" data-project-idx="${i}" data-d="${((i % 3) * 0.08).toFixed(2)}">
         <div class="project-cover">${cover}</div>
         <div class="project-body">
           <p class="project-meta">${[p.year, p.category].filter(Boolean).map(esc).join(" · ")}</p>
@@ -216,14 +255,16 @@
           ${links.length ? `<div class="project-links">${links.join("")}</div>` : ""}
         </div></article>`;
     }).join("");
+    applyDelays($("#projects-grid"));
   }
 
   function renderEducation() {
     const edu = P.education || [], certs = P.certifications || [];
     $("#education").hidden = !(edu.length || certs.length);
-    const item = (e, i) => `<li class="edu-item tilt reveal" style="--d:${i * 0.06}s"><h4>${esc(t(e.degree))}</h4><p>${esc(t(e.school))}</p>${e.period ? `<p class="edu-period">${esc(t(e.period))}</p>` : ""}</li>`;
+    const item = (e, i) => `<li class="edu-item tilt reveal" data-d="${(i * 0.06).toFixed(2)}"><h4>${esc(t(e.degree))}</h4><p>${esc(t(e.school))}</p>${t(e.period) ? `<p class="edu-period">${esc(t(e.period))}</p>` : ""}</li>`;
     $("#edu-list").innerHTML = edu.map(item).join("");
     $("#cert-list").innerHTML = certs.map(item).join("");
+    applyDelays($("#education"));
     $("#edu-list").parentElement.hidden = !edu.length;
     $("#cert-list").parentElement.hidden = !certs.length;
   }
@@ -244,7 +285,6 @@
     $("#copy-email").hidden = !c.email;
   }
 
-  // Number visible sections and hide nav links of empty ones.
   function finalizeSections() {
     let n = 0;
     ["about", "experience", "skills", "projects", "education", "contact"].forEach((id) => {
@@ -255,6 +295,27 @@
       if (visible) { n++; const num = $(".section-num", sec); if (num) num.textContent = String(n).padStart(2, "0"); }
     });
   }
+
+  /* ---------- project modal ---------- */
+  function openProjectModal(idx) {
+    const p = (P.projects || [])[idx];
+    if (!p) return;
+    const title = t(p.title);
+    $("#pm-cover").innerHTML = p.image
+      ? `<img src="${esc(resolveImg(p.image))}" alt="${esc(title)}">`
+      : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`;
+    $("#pm-meta").textContent = [p.year, p.category].filter(Boolean).join(" · ");
+    $("#pm-title").textContent = title;
+    $("#pm-desc").textContent = t(p.desc);
+    $("#pm-tags").innerHTML = (p.tags || []).map((g) => `<span class="chip">${esc(g)}</span>`).join("");
+    $("#pm-links").innerHTML = [
+      p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
+      p.repo && `<a href="${esc(safeUrl(p.repo))}" target="_blank" rel="noopener">${esc(ui("code"))} ${icon("github")}</a>`,
+    ].filter(Boolean).join("");
+    $("#project-modal").hidden = false;
+    $("#pm-close").focus();
+  }
+  function closeProjectModal() { $("#project-modal").hidden = true; }
 
   /* ---------- mascot behaviour ---------- */
   let lastLine = -1;
@@ -280,7 +341,6 @@
     say(randomLine());
   }
 
-  // eyes follow the pointer
   let eyeRaf = 0, px = 0, py = 0;
   function moveEyes() {
     eyeRaf = 0;
@@ -292,7 +352,6 @@
     $$(".pupil", m).forEach((p) => (p.style.transform = `translate(${(dx / d) * k}px, ${(dy / d) * k}px)`));
   }
 
-  // tiny synthesized meow / woof (no audio files needed)
   let actx;
   function playSound() {
     if (!soundOn) return;
@@ -327,7 +386,11 @@
       const el = document.createElement("span");
       el.className = "burst"; el.textContent = pick(emojis);
       const a = rand(0, Math.PI * 2), dist = rand(50, 130);
-      el.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(a) * dist}px;--dy:${Math.sin(a) * dist - 40}px;--rr:${rand(-60, 60)}deg;--fs:${rand(18, 32)}px`;
+      setStyleVars(el, {
+        left: `${x}px`, top: `${y}px`,
+        "--dx": `${Math.cos(a) * dist}px`, "--dy": `${Math.sin(a) * dist - 40}px`,
+        "--rr": `${rand(-60, 60)}deg`, "--fs": `${rand(18, 32)}px`,
+      });
       fx.appendChild(el); setTimeout(() => el.remove(), 1000);
     }
   }
@@ -336,7 +399,10 @@
     for (let i = 0; i < n; i++) {
       const el = document.createElement("span");
       el.className = "rain"; el.textContent = pick(emojis);
-      el.style.cssText = `left:${rand(0, 100)}vw;--dur:${rand(2.4, 4.2)}s;--del:${rand(0, 1.6)}s;--fs:${rand(20, 38)}px;--rr:${rand(-360, 360)}deg`;
+      setStyleVars(el, {
+        left: `${rand(0, 100)}vw`, "--dur": `${rand(2.4, 4.2)}s`,
+        "--del": `${rand(0, 1.6)}s`, "--fs": `${rand(20, 38)}px`, "--rr": `${rand(-360, 360)}deg`,
+      });
       fx.appendChild(el); setTimeout(() => el.remove(), 6200);
     }
   }
@@ -362,18 +428,24 @@
     items.forEach((e, i) => {
       const s = document.createElement("span");
       s.className = "doodle"; s.textContent = e;
-      s.style.cssText = `left:${(i * 83 + rand(0, 30)) % 96}%;top:${rand(4, 90)}%;font-size:${rand(22, 44)}px;--dur:${rand(7, 12)}s;--del:${rand(-8, 0)}s;--r0:${rand(-25, 0)}deg;--r1:${rand(0, 25)}deg`;
+      setStyleVars(s, {
+        left: `${(i * 83 + rand(0, 30)) % 96}%`, top: `${rand(4, 90)}%`,
+        "font-size": `${rand(22, 44)}px`, "--dur": `${rand(7, 12)}s`,
+        "--del": `${rand(-8, 0)}s`, "--r0": `${rand(-25, 0)}deg`, "--r1": `${rand(0, 25)}deg`,
+      });
       dd.appendChild(s);
     });
     const st = $("#stars");
     for (let i = 0; i < 46; i++) {
       const s = document.createElement("i");
-      s.style.cssText = `left:${rand(0, 100)}%;top:${rand(0, 100)}%;--s:${rand(2, 4.5)}px;--t:${rand(2, 5)}s;--d:${rand(-4, 0)}s`;
+      setStyleVars(s, {
+        left: `${rand(0, 100)}%`, top: `${rand(0, 100)}%`,
+        "--s": `${rand(2, 4.5)}px`, "--t": `${rand(2, 5)}s`, "--d": `${rand(-4, 0)}s`,
+      });
       st.appendChild(s);
     }
   }
 
-  // Paw trail following the mouse
   function setupPawTrail() {
     if (!finePointer || reduceMotion) return;
     let lx = 0, ly = 0, side = 1, started = false;
@@ -387,13 +459,12 @@
       const ox = (-dy / d) * 9 * side, oy = (dx / d) * 9 * side;
       const el = document.createElement("span");
       el.className = "paw-trail"; el.innerHTML = PAW;
-      el.style.cssText = `left:${e.clientX + ox}px;top:${e.clientY + oy}px;--rot:${ang}deg`;
+      setStyleVars(el, { left: `${e.clientX + ox}px`, top: `${e.clientY + oy}px`, "--rot": `${ang}deg` });
       fx.appendChild(el); setTimeout(() => el.remove(), 1400);
       lx = e.clientX; ly = e.clientY;
     }, { passive: true });
   }
 
-  // 3D tilt on cards
   function setupTilt() {
     if (!finePointer || reduceMotion) return;
     document.addEventListener("pointermove", (e) => {
@@ -409,7 +480,6 @@
     }, { passive: true });
   }
 
-  // Typewriter rotator
   let rotTimer;
   function startRotator() {
     clearTimeout(rotTimer);
@@ -461,7 +531,7 @@
   function toast(msg) {
     const el = $("#toast");
     el.textContent = msg; el.classList.add("is-shown");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("is-shown"), 2400);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("is-shown"), 2600);
   }
 
   function renderAll() {
@@ -476,12 +546,32 @@
     firstRender = false;
   }
 
+  /* ---------- load live profile JSON ---------- */
+  async function loadProfileFromStore() {
+    try {
+      const res = await fetch("data/profile.json", { cache: "no-cache" });
+      if (res.ok) {
+        const json = await res.json();
+        const live = Sec.validateProfile(json);
+        const pending = window.GitHubSync ? window.GitHubSync.getPendingSync(live) : null;
+        P = pending || live;
+        window.PROFILE = P;
+        if (!store.get("pet", "") && (P.defaultPet === "dog" || P.defaultPet === "cat")) {
+          pet = P.defaultPet;
+          mountMascot();
+        }
+        renderAll();
+      }
+    } catch (e) {}
+  }
+
   /* ---------- events ---------- */
   function setupEvents() {
     $$(".lang-switch button").forEach((b) => b.addEventListener("click", () => {
       if (b.dataset.lang === lang) return;
       lang = b.dataset.lang; store.set("lang", lang);
       renderAll(); mountMascot();
+      window.dispatchEvent(new CustomEvent("profile:lang", { detail: { lang } }));
     }));
 
     $("#theme-toggle").addEventListener("click", (e) => {
@@ -502,19 +592,31 @@
       if (soundOn) playSound();
     });
 
-    // Easter egg: tap the logo 5 times
+    $("#cta-share").addEventListener("click", async () => {
+      const shareData = { title: document.title, text: t(P.tagline), url: location.href.split("#")[0] };
+      if (navigator.share) {
+        try { await navigator.share(shareData); return; } catch (e) { if (e.name === "AbortError") return; }
+      }
+      try { await navigator.clipboard.writeText(shareData.url); } catch (e) {}
+      toast(ui("shared_ok"));
+    });
+
     let logoTaps = 0, logoTimer;
     $("#brand-link").addEventListener("click", () => {
       logoTaps++; clearTimeout(logoTimer); logoTimer = setTimeout(() => (logoTaps = 0), 1200);
       if (logoTaps >= 5) { logoTaps = 0; rainPaws(["🐾", "🐱", "🐶", "🦴", "🐟", "❤️"], 46); toast("🎉 " + (lang === "th" ? "ค้นพบความลับแล้ว!" : "You found the secret!")); }
     });
 
-    // mobile menu
     const nav = $("#site-nav"), menuBtn = $("#menu-toggle");
     const closeMenu = () => { nav.classList.remove("is-open"); menuBtn.setAttribute("aria-expanded", "false"); };
     menuBtn.addEventListener("click", () => { const o = nav.classList.toggle("is-open"); menuBtn.setAttribute("aria-expanded", String(o)); });
     nav.addEventListener("click", (e) => e.target.closest("a") && closeMenu());
-    document.addEventListener("keydown", (e) => e.key === "Escape" && closeMenu());
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeMenu();
+        closeProjectModal();
+      }
+    });
     document.addEventListener("click", (e) => { if (nav.classList.contains("is-open") && !nav.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(); });
 
     $("#project-filters").addEventListener("click", (e) => {
@@ -523,6 +625,14 @@
       $$("#project-filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
       $$("#projects-grid .project").forEach((c) => { const show = filter === "__all" || c.dataset.category === filter; c.classList.toggle("is-hidden", !show); if (show) c.classList.add("is-visible"); });
     });
+
+    $("#projects-grid").addEventListener("click", (e) => {
+      if (e.target.closest("a")) return;
+      const card = e.target.closest("[data-project-idx]");
+      if (card) openProjectModal(Number(card.dataset.projectIdx));
+    });
+    $("#pm-close").addEventListener("click", closeProjectModal);
+    $("#project-modal").addEventListener("click", (e) => { if (e.target === $("#project-modal")) closeProjectModal(); });
 
     $("#copy-email").addEventListener("click", async (e) => {
       const email = P.contact?.email || "";
@@ -539,6 +649,24 @@
     addEventListener("beforeprint", () => $$(".reveal").forEach((el) => el.classList.add("is-visible")));
   }
 
+  /* ---------- public interface (no secrets) ---------- */
+  window.ProfileApp = {
+    getProfile: () => JSON.parse(JSON.stringify(P)),
+    setProfile: (nextObj, opts = {}) => {
+      P = Sec.validateProfile(nextObj);
+      window.PROFILE = P;
+      if (opts.applyPet && (P.defaultPet === "dog" || P.defaultPet === "cat")) {
+        pet = P.defaultPet;
+        mountMascot();
+      }
+      renderAll();
+    },
+    setTempImage: (relPath, dataUrl) => tempImageCache.set(relPath, dataUrl),
+    reloadFromStore: loadProfileFromStore,
+    toast,
+    getLang: () => lang,
+  };
+
   /* ---------- init ---------- */
   $("#year").textContent = new Date().getFullYear();
   buildDecor();
@@ -548,4 +676,5 @@
   setupScrollSpy();
   setupPawTrail();
   setupTilt();
+  loadProfileFromStore();
 })();

@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>โปรไฟล์ | ไอที · หมา · แมว 🐾</title>
   <meta name="description" content="โปรไฟล์และข้อมูลการทำงานด้านไอที ที่สำนักงานสัตวแพทย์สาธารณสุข จากคนรักหมาและแมว" />
   <meta name="theme-color" content="#fff6e8" />
@@ -14,18 +16,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mali:wght@500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/style.css" />
-  <script>
-    // Apply saved preferences before first paint (no flash).
-    (function () {
-      try {
-        var d = document.documentElement;
-        var t = localStorage.getItem("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-        d.dataset.theme = t;
-        var p = localStorage.getItem("pet"); if (p === "dog" || p === "cat") d.dataset.pet = p;
-        var l = localStorage.getItem("lang"); if (l) d.lang = l;
-      } catch (e) {}
-    })();
-  </script>
+  <link rel="stylesheet" href="assets/css/admin.css" />
+  <script src="assets/js/boot.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main" data-i18n="skip"></a>
@@ -60,6 +52,9 @@
         <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme">
           <span class="i-sun">☀️</span><span class="i-moon">🌙</span>
         </button>
+        <button type="button" class="icon-btn admin-trigger" id="admin-btn" aria-label="Admin" title="Admin">
+          <span id="admin-btn-icon">🔐</span>
+        </button>
         <button type="button" class="icon-btn menu-btn" id="menu-toggle" aria-label="Menu" aria-expanded="false" aria-controls="site-nav">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
@@ -81,10 +76,14 @@
             <span data-i18n="cta_contact"></span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
           </a>
-          <a href="#" class="btn btn-ghost" id="cta-cv" hidden>
+          <a href="#" class="btn btn-ghost" id="cta-cv">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
-            <span data-i18n="cta_cv"></span>
+            <span data-i18n="cta_print_cv" id="cta-cv-label"></span>
           </a>
+          <button type="button" class="btn btn-ghost" id="cta-share">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+            <span data-i18n="cta_share"></span>
+          </button>
         </div>
         <ul class="socials" id="hero-socials"></ul>
       </div>
@@ -99,7 +98,10 @@
           </div>
         </div>
         <ul class="facts" id="facts"></ul>
-        <span class="status" id="status-badge"><span class="status-dot"></span><span data-i18n="available"></span></span>
+        <div class="hero-card-foot">
+          <span class="status" id="status-badge"><span class="status-dot"></span><span data-i18n="available"></span></span>
+          <div class="hero-photo" id="hero-photo" hidden></div>
+        </div>
       </aside>
     </section>
 
@@ -168,14 +170,38 @@
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <p>© <span id="year"></span> <span data-bind="name"></span> · <span data-i18n="made_with"></span></p>
-      <a href="#top" class="to-top" id="to-top"><span data-i18n="to_top"></span> ↑</a>
+      <p>© <span id="year"></span> <span data-bind="name"></span> · <span data-i18n="made_with"></span> <span class="footer-updated" id="footer-updated"></span></p>
+      <div class="footer-links">
+        <button type="button" class="footer-admin-btn" id="footer-admin-btn">🔐 <span data-i18n="admin_btn"></span></button>
+        <a href="#top" class="to-top" id="to-top"><span data-i18n="to_top"></span> ↑</a>
+      </div>
     </div>
   </footer>
+
+  <!-- Project Detail Modal -->
+  <div class="modal-backdrop" id="project-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pm-title">
+    <div class="modal-card project-modal-card">
+      <button type="button" class="modal-close" id="pm-close" aria-label="Close">✕</button>
+      <div class="pm-cover" id="pm-cover"></div>
+      <div class="pm-body">
+        <p class="project-meta" id="pm-meta"></p>
+        <h3 id="pm-title"></h3>
+        <p class="pm-desc" id="pm-desc"></p>
+        <div class="tags" id="pm-tags"></div>
+        <div class="project-links" id="pm-links"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login / Vault Modal & Admin Studio Drawer (mounted dynamically by admin.js) -->
+  <div id="admin-root"></div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="assets/js/data.js"></script>
+  <script src="assets/js/security.js"></script>
+  <script src="assets/js/github.js"></script>
   <script src="assets/js/main.js"></script>
+  <script src="assets/js/admin.js"></script>
 </body>
 </html>

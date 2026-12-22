@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "initials": "🐾",
+  "name": "somrakacer45511-ai",
+  "role": {
+    "th": "ไอที @ สำนักงานสัตวแพทย์สาธารณสุข",
+    "en": "IT @ Veterinary Public Health Office"
+  },
+  "tagline": {
+    "th": "คนไอทีที่ใจอยู่กับน้องหมาน้องแมว 🐶🐱",
+    "en": "An IT person whose heart belongs to dogs and cats 🐶🐱"
+  },
+  "photo": "",
+  "cvUrl": "",
+  "available": true,
+  "defaultPet": "cat",
+  "facts": [
+    {
+      "icon": "building",
+      "label": { "th": "ที่ทำงาน", "en": "Workplace" },
+      "value": { "th": "สำนักงานสัตวแพทย์สาธารณสุข", "en": "Veterinary Public Health Office" },
+      "url": ""
+    },
+    {
+      "icon": "heart",
+      "label": { "th": "สิ่งที่รัก", "en": "Loves" },
+      "value": { "th": "ไอที · หมา · แมว", "en": "IT · Dogs · Cats" },
+      "url": ""
+    },
+    {
+      "icon": "github",
+      "label": { "th": "GitHub", "en": "GitHub" },
+      "value": "@somrakacer45511-ai",
+      "url": "https://github.com/somrakacer45511-ai"
+    }
+  ],
+  "contact": {
+    "email": "",
+    "phone": "",
+    "location": { "th": "", "en": "" }
+  },
+  "socials": [
+    {
+      "type": "github",
+      "url": "https://github.com/somrakacer45511-ai"
+    }
+  ],
+  "stats": [],
+  "likes": [
+    {
+      "emoji": "💻",
+      "title": { "th": "ไอที", "en": "IT" },
+      "text": {
+        "th": "ทำงานด้านไอทีที่สำนักงานสัตวแพทย์สาธารณสุข",
+        "en": "Working in IT at the Veterinary Public Health Office"
+      }
+    },
+    {
+      "emoji": "🐶",
+      "title": { "th": "หมา", "en": "Dogs" },
+      "text": {
+        "th": "ซื่อสัตย์ ร่าเริง หางกระดิกทุกครั้งที่เจอ",
+        "en": "Loyal, cheerful, tail-wagging every time"
+      }
+    },
+    {
+      "emoji": "🐱",
+      "title": { "th": "แมว", "en": "Cats" },
+      "text": {
+        "th": "ขี้อ้อน ขี้เล่น และชอบนั่งทับคีย์บอร์ด",
+        "en": "Cuddly, playful, loves sitting on keyboards"
+      }
+    }
+  ],
+  "about": {
+    "th": [
+      "สวัสดี! 👋 ฉันทำงานด้านไอทีที่สำนักงานสัตวแพทย์สาธารณสุข และเป็นคนรักหมารักแมว",
+      "เว็บนี้เป็นพื้นที่เล็ก ๆ สำหรับแนะนำตัวและเก็บข้อมูลการทำงาน — กำลังเพิ่มเนื้อหาเรื่อย ๆ นะ 🐾"
+    ],
+    "en": [
+      "Hi there! 👋 I work in IT at the Veterinary Public Health Office, and I'm a big fan of dogs and cats.",
+      "This site is a cozy little corner to introduce myself and keep my work info — more content coming soon 🐾"
+    ]
+  },
+  "experience": [
+    {
+      "period": { "th": "", "en": "" },
+      "current": true,
+      "title": { "th": "งานด้านไอที", "en": "IT" },
+      "org": { "th": "สำนักงานสัตวแพทย์สาธารณสุข", "en": "Veterinary Public Health Office" },
+      "points": { "th": [], "en": [] },
+      "tags": []
+    }
+  ],
+  "skills": [],
+  "projects": [
+    {
+      "emoji": "🐾",
+      "image": "",
+      "title": { "th": "เว็บไซต์โปรไฟล์ (เว็บนี้เอง)", "en": "Profile website (this site!)" },
+      "desc": {
+        "th": "เว็บแนะนำตัวและข้อมูลการทำงาน สองภาษา มีโหมดมืด/สว่าง และมีน้องหมาน้องแมวให้ลูบเล่น",
+        "en": "A bilingual profile site with light/dark mode and a dog & cat to pet."
+      },
+      "year": "2026",
+      "category": "Web",
+      "tags": ["HTML", "CSS", "JavaScript"],
+      "url": "https://somrakacer45511-ai.github.io/proflies/",
+      "repo": "https://github.com/somrakacer45511-ai/proflies"
+    }
+  ],
+  "education": [],
+  "certifications": [],
+  "updatedAt": "2026-12-22T02:45:00Z"
+}
