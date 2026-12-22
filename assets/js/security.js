@@ -33,7 +33,7 @@
   function safeInputUrl(u) {
     const raw = String(u ?? "").trim().replace(/[\u0000-\u001F\u007F]/g, "");
     if (!raw) return "";
-    if (/^(https?:\/\/|assets\/|\.\/|\/(?!\/))/i.test(raw)) return raw;
+    if (/^(https?:\/\/|mailto:|tel:|assets\/|\.\/|\/(?!\/))/i.test(raw)) return raw;
     return "";
   }
 
@@ -60,8 +60,8 @@
     const d = window.DEFAULT_PROFILE || {};
     const src = raw && typeof raw === "object" ? raw : {};
     const clean = {
-      schemaVersion: 1,
-      initials: str(src.initials ?? d.initials ?? "🐾", 12) || "🐾",
+      schemaVersion: 2,
+      initials: str(src.initials ?? d.initials ?? "SD", 12) || "SD",
       name: typeof src.name === "object" ? bi(src.name, 120) : str(src.name ?? d.name, 120) || "somrakacer45511-ai",
       role: bi(src.role ?? d.role, 160),
       tagline: bi(src.tagline ?? d.tagline, 300),
@@ -69,6 +69,13 @@
       cvUrl: safeInputUrl(src.cvUrl),
       available: src.available !== false,
       defaultPet: src.defaultPet === "dog" ? "dog" : "cat",
+      defaultStyle: src.defaultStyle === "formal" ? "formal" : "cute",
+      personal: {
+        birthdate: bi(src.personal?.birthdate ?? d.personal?.birthdate, 80),
+        age: bi(src.personal?.age ?? d.personal?.age, 40),
+        interests: bi(src.personal?.interests ?? d.personal?.interests, 180),
+        hobbies: bi(src.personal?.hobbies ?? d.personal?.hobbies, 180),
+      },
       facts: Array.isArray(src.facts)
         ? src.facts.slice(0, 8).map((f) => ({
             icon: str(f?.icon || "heart", 24),
@@ -80,7 +87,8 @@
       contact: {
         email: str(src.contact?.email, 120),
         phone: str(src.contact?.phone, 40),
-        location: bi(src.contact?.location, 160),
+        line: str(src.contact?.line, 60),
+        location: bi(src.contact?.location, 200),
       },
       socials: Array.isArray(src.socials)
         ? src.socials.slice(0, 12).map((s) => ({
@@ -117,7 +125,7 @@
             group: bi(g?.group, 80),
             items: Array.isArray(g?.items)
               ? g.items.slice(0, 24).map((it) => {
-                  const obj = { name: typeof it?.name === "object" ? bi(it.name, 80) : str(it?.name, 80) };
+                  const obj = { name: typeof it?.name === "object" ? bi(it.name, 100) : str(it?.name, 100) };
                   if (typeof it?.level === "number" && Number.isFinite(it.level)) {
                     obj.level = Math.max(0, Math.min(100, Math.round(it.level)));
                   }
@@ -137,6 +145,15 @@
             tags: Array.isArray(p?.tags) ? p.tags.slice(0, 12).map((g) => str(g, 40)).filter(Boolean) : [],
             url: safeInputUrl(p?.url),
             repo: safeInputUrl(p?.repo),
+          })).filter((p) => p.title.th || p.title.en)
+        : [],
+      posts: Array.isArray(src.posts)
+        ? src.posts.slice(0, 30).map((p) => ({
+            date: str(p?.date, 24),
+            emoji: str(p?.emoji || "💡", 8),
+            tag: bi(p?.tag, 50),
+            title: bi(p?.title, 160),
+            body: bi(p?.body, 1500),
           })).filter((p) => p.title.th || p.title.en)
         : [],
       education: Array.isArray(src.education)

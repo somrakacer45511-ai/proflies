@@ -1,22 +1,40 @@
 <!doctype html>
-<html lang="th" data-theme="light" data-pet="cat">
+<html lang="th" data-theme="light" data-pet="cat" data-style="cute">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>โปรไฟล์ | ไอที · หมา · แมว 🐾</title>
-  <meta name="description" content="โปรไฟล์และข้อมูลการทำงานด้านไอที ที่สำนักงานสัตวแพทย์สาธารณสุข จากคนรักหมาและแมว" />
+  <title>นาย สมรักษ์ ดิษสละ · พนักงานช่วยด้านสาธารณสุขและสารสนเทศ</title>
+  <meta name="description" content="โปรไฟล์และประวัติการทำงานของ นาย สมรักษ์ ดิษสละ — พนักงานช่วยด้านสาธารณสุขและสารสนเทศ สำนักงานสัตวแพทย์สาธารณสุข เชี่ยวชาญไอที ถ่ายภาพ AI และดูแลสัตว์เลี้ยง" />
   <meta name="theme-color" content="#fff6e8" />
   <meta property="og:type" content="profile" />
-  <meta property="og:title" content="โปรไฟล์ | ไอที · หมา · แมว 🐾" />
-  <meta property="og:description" content="โปรไฟล์และข้อมูลการทำงานด้านไอที จากคนรักหมาและแมว" />
+  <meta property="og:title" content="นาย สมรักษ์ ดิษสละ (Somrak Didsala) — Profile & Resume" />
+  <meta property="og:description" content="พนักงานช่วยด้านสาธารณสุขและสารสนเทศ @ สำนักงานสัตวแพทย์สาธารณสุข · IT Support, Photography, AI & Pet Care" />
+  <meta property="og:image" content="https://somrakacer45511-ai.github.io/proflies/assets/img/avatar.webp" />
+  <meta property="og:url" content="https://somrakacer45511-ai.github.io/proflies/" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Mali:wght@500;600;700&family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/style.css" />
   <link rel="stylesheet" href="assets/css/admin.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Somrak Didsala",
+    "alternateName": "นาย สมรักษ์ ดิษสละ",
+    "jobTitle": "Public Health & Information Technology Assistant",
+    "worksFor": { "@type": "Organization", "name": "สำนักงานสัตวแพทย์สาธารณสุข (Office of Veterinary Public Health)" },
+    "email": "mailto:somrakdidsala@gmail.com",
+    "telephone": "+66-83-085-2101",
+    "url": "https://somrakacer45511-ai.github.io/proflies/",
+    "image": "https://somrakacer45511-ai.github.io/proflies/assets/img/avatar.webp",
+    "sameAs": ["https://github.com/somrakacer45511-ai"]
+  }
+  </script>
   <script src="assets/js/boot.js"></script>
 </head>
 <body>
@@ -39,8 +57,10 @@
         <a href="#experience" data-i18n="nav_experience"></a>
         <a href="#skills" data-i18n="nav_skills"></a>
         <a href="#projects" data-i18n="nav_projects"></a>
+        <a href="#notes" data-i18n="nav_notes"></a>
         <a href="#education" data-i18n="nav_education"></a>
         <a href="#contact" data-i18n="nav_contact"></a>
+        <button type="button" class="nav-style-btn" id="nav-style-toggle"></button>
       </nav>
 
       <div class="header-actions">
@@ -48,6 +68,8 @@
           <button type="button" id="lang-th" data-lang="th">TH</button>
           <button type="button" id="lang-en" data-lang="en">EN</button>
         </div>
+        <button type="button" class="icon-btn hide-xs" id="cmd-btn" aria-label="Quick Search (Ctrl+K)" title="Ctrl+K">🔍</button>
+        <button type="button" class="icon-btn hide-xs" id="style-toggle" aria-label="Toggle Formal / Cute Mode">💼</button>
         <button type="button" class="icon-btn" id="pet-toggle" aria-label="Switch pet"><span id="pet-toggle-emoji">🐶</span></button>
         <button type="button" class="icon-btn" id="theme-toggle" aria-label="Toggle theme">
           <span class="i-sun">☀️</span><span class="i-moon">🌙</span>
@@ -67,7 +89,10 @@
     <section class="hero container">
       <div class="hero-text reveal">
         <p class="eyebrow" data-bind="role"></p>
-        <p class="hello" data-i18n="hello"></p>
+        <div class="hello-row">
+          <div class="hello-avatar" id="hello-avatar" hidden></div>
+          <p class="hello" data-i18n="hello"></p>
+        </div>
         <h1 class="hero-title" data-bind="name"></h1>
         <p class="rotator"><span data-i18n="rotator_prefix"></span> <span class="rotator-word" id="rotator-word"></span><span class="caret" aria-hidden="true"></span></p>
         <p class="hero-tagline" data-bind="tagline"></p>
@@ -80,6 +105,14 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
             <span data-i18n="cta_print_cv" id="cta-cv-label"></span>
           </a>
+          <button type="button" class="btn btn-ghost" id="cta-cv-png">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m21 15-5-5L5 20"/></svg>
+            <span data-i18n="cta_cv_png"></span>
+          </button>
+          <button type="button" class="btn btn-ghost" id="cta-card">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg>
+            <span data-i18n="cta_card"></span>
+          </button>
           <button type="button" class="btn btn-ghost" id="cta-share">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
             <span data-i18n="cta_share"></span>
@@ -89,6 +122,7 @@
       </div>
 
       <aside class="hero-card reveal" aria-label="Summary">
+        <div class="formal-portrait" id="formal-portrait" hidden></div>
         <div class="stage">
           <div class="bubble" id="bubble" role="status" aria-live="polite"></div>
           <button type="button" class="mascot" id="mascot" aria-label="Pet the mascot"></button>
@@ -112,6 +146,7 @@
     <!-- ABOUT -->
     <section class="section container" id="about">
       <header class="section-head reveal"><span class="section-num"></span><h2 data-i18n="nav_about"></h2></header>
+      <div class="personal-strip reveal" id="personal-strip"></div>
       <div class="pillars" id="pillars"></div>
       <div class="about-body reveal" id="about-body"></div>
     </section>
@@ -133,6 +168,12 @@
       <header class="section-head reveal"><span class="section-num"></span><h2 data-i18n="nav_projects"></h2></header>
       <div class="filters reveal" id="project-filters" role="group" aria-label="Filter projects"></div>
       <div class="projects-grid" id="projects-grid"></div>
+    </section>
+
+    <!-- IT NOTES -->
+    <section class="section container" id="notes">
+      <header class="section-head reveal"><span class="section-num"></span><h2 data-i18n="nav_notes"></h2></header>
+      <div class="notes-grid" id="notes-grid"></div>
     </section>
 
     <!-- EDUCATION -->
@@ -157,10 +198,13 @@
         <h2 class="contact-title" data-i18n="contact_title"></h2>
         <p class="contact-sub" data-i18n="contact_sub"></p>
         <div class="contact-actions">
-          <a class="btn btn-primary btn-lg" id="contact-main" href="#" target="_blank" rel="noopener"><span id="contact-main-label"></span></a>
+          <a class="btn btn-primary btn-lg" id="contact-main" href="#"><span id="contact-main-label"></span></a>
           <button type="button" class="btn btn-ghost" id="copy-email" hidden>
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>
             <span data-i18n="copy"></span>
+          </button>
+          <button type="button" class="btn btn-ghost" id="copy-line" hidden>
+            <span data-i18n="copy_line"></span>
           </button>
         </div>
         <ul class="socials socials-center" id="contact-socials"></ul>
@@ -193,15 +237,78 @@
     </div>
   </div>
 
-  <!-- Admin Login / Vault Modal & Admin Studio Drawer (mounted dynamically by admin.js) -->
-  <div id="admin-root"></div>
+  <!-- Note Reader Modal -->
+  <div class="modal-backdrop" id="note-modal" hidden role="dialog" aria-modal="true" aria-labelledby="nm-title">
+    <div class="modal-card note-modal-card">
+      <button type="button" class="modal-close" id="nm-close" aria-label="Close">✕</button>
+      <div class="pm-body">
+        <p class="project-meta" id="nm-meta"></p>
+        <h3 id="nm-title"></h3>
+        <p class="pm-desc" id="nm-body"></p>
+      </div>
+    </div>
+  </div>
 
+  <!-- Digital Business Card Modal -->
+  <div class="modal-backdrop" id="card-modal" hidden role="dialog" aria-modal="true" aria-labelledby="bc-name">
+    <div class="modal-card bcard-modal">
+      <button type="button" class="modal-close" id="bc-close" aria-label="Close">✕</button>
+      <div class="bcard-head">
+        <div class="bcard-avatar" id="bc-avatar" hidden></div>
+        <div>
+          <h3 id="bc-name"></h3>
+          <p id="bc-role"></p>
+        </div>
+      </div>
+      <p class="bcard-sub" data-i18n="card_sub"></p>
+      <div class="bcard-qr-wrap"><canvas id="bc-qr"></canvas></div>
+      <dl class="bcard-info">
+        <div><dt>📞</dt><dd id="bc-phone"></dd></div>
+        <div><dt>✉️</dt><dd id="bc-email"></dd></div>
+        <div><dt>💬 LINE</dt><dd id="bc-line"></dd></div>
+      </dl>
+      <div class="bcard-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="bc-vcf" data-i18n="download_vcf"></button>
+        <button type="button" class="btn btn-ghost btn-sm" id="bc-copy-line" data-i18n="copy_line"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal -->
+  <div class="modal-backdrop" id="cmd-modal" hidden role="dialog" aria-modal="true" aria-label="Quick Search">
+    <div class="modal-card cmd-card">
+      <div class="cmd-head">
+        <span>🔍</span>
+        <input class="cmd-input" id="cmd-input" type="search" autocomplete="off" />
+        <button type="button" class="modal-close cmd-x" id="cmd-close" aria-label="Close">✕</button>
+      </div>
+      <ul class="cmd-results" id="cmd-results"></ul>
+    </div>
+  </div>
+
+  <!-- Resume PNG Preview Modal -->
+  <div class="modal-backdrop" id="resume-modal" hidden role="dialog" aria-modal="true" aria-labelledby="rm-title">
+    <div class="modal-card resume-modal-card">
+      <button type="button" class="modal-close" id="rm-close" aria-label="Close">✕</button>
+      <div class="rm-head">
+        <h3 id="rm-title" data-i18n="cta_cv_png"></h3>
+        <div class="rm-actions">
+          <a class="btn btn-primary btn-sm" id="rm-download" href="#" download="Somrak-Didsala-Resume.png" data-i18n="rm_download"></a>
+          <button type="button" class="btn btn-ghost btn-sm" id="rm-print" data-i18n="cta_print_cv"></button>
+        </div>
+      </div>
+      <div class="rm-preview"><img id="rm-img" alt="Resume Preview" /></div>
+    </div>
+  </div>
+
+  <div id="admin-root"></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="assets/js/data.js"></script>
   <script src="assets/js/security.js"></script>
   <script src="assets/js/github.js"></script>
   <script src="assets/js/main.js"></script>
+  <script src="assets/js/extras.js"></script>
   <script src="assets/js/admin.js"></script>
 </body>
 </html>

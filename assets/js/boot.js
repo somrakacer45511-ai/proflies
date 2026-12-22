@@ -1,4 +1,4 @@
-/* Apply saved theme, pet mode, and language before first paint (CSP-safe external script). */
+/* Apply saved theme, pet mode, style preset, and language before first paint (CSP-safe external script). */
 (function () {
   try {
     var d = document.documentElement;
@@ -6,6 +6,8 @@
     d.dataset.theme = t === "dark" ? "dark" : "light";
     var p = localStorage.getItem("pet");
     if (p === "dog" || p === "cat") d.dataset.pet = p;
+    var s = localStorage.getItem("style");
+    d.dataset.style = s === "formal" ? "formal" : "cute";
     var l = localStorage.getItem("lang");
     if (l === "th" || l === "en") d.lang = l;
   } catch (e) {}

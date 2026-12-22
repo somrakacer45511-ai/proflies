@@ -49,6 +49,8 @@
     location: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
     building: '<path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 10h5a1 1 0 0 1 1 1v10M3 21h18M8 8h2M8 12h2M8 16h2"/>',
     heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z"/>',
+    cake: '<path d="M4 19h16v-5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v5ZM8 12V9m4 3V9m4 3V9M8 6.5c0 .8-.5 1.3-1 1.3s-1-.5-1-1.3c0-.7 1-1.8 1-1.8s1 1.1 1 1.8Zm4 0c0 .8-.5 1.3-1 1.3s-1-.5-1-1.3c0-.7 1-1.8 1-1.8s1 1.1 1 1.8Zm4 0c0 .8-.5 1.3-1 1.3s-1-.5-1-1.3c0-.7 1-1.8 1-1.8s1 1.1 1 1.8Z"/>',
+    camera: '<path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8Z"/><circle cx="12" cy="13" r="3.5"/>',
     external: '<path d="M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   };
   const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.website}</svg>`;
@@ -87,7 +89,7 @@
     const map = { name: t(P.name), role: t(P.role), tagline: t(P.tagline), initials: P.initials || "🐾" };
     $$("[data-bind]").forEach((el) => (el.textContent = map[el.dataset.bind] ?? ""));
     $$("[data-i18n]").forEach((el) => (el.textContent = ui(el.dataset.i18n)));
-    document.title = `${t(P.name)} · ${t(P.role)} 🐾`;
+    document.title = `${t(P.name)} · ${t(P.role)}`;
     const desc = $('meta[name="description"]');
     if (desc) desc.setAttribute("content", `${t(P.tagline)}`);
 
@@ -107,28 +109,42 @@
 
   function renderHero() {
     const hp = $("#hero-photo");
+    const fp = $("#formal-portrait");
+    const ha = $("#hello-avatar");
     if (P.photo) {
       const src = resolveImg(P.photo);
       hp.hidden = false;
       hp.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
       const img = $("img", hp);
       if (img) img.onerror = () => { hp.hidden = true; hp.innerHTML = ""; };
+      if (fp) {
+        fp.hidden = false;
+        fp.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
+      }
+      if (ha) {
+        ha.hidden = false;
+        ha.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
+      }
     } else {
       hp.hidden = true;
       hp.innerHTML = "";
+      if (fp) { fp.hidden = true; fp.innerHTML = ""; }
+      if (ha) { ha.hidden = true; ha.innerHTML = ""; }
     }
 
     const badge = $("#status-badge");
     badge.classList.toggle("is-busy", P.available === false);
     $("[data-i18n]", badge).textContent = ui(P.available === false ? "busy" : "available");
 
+    const baseFacts = P.facts || [];
+    const hasIcon = (ic) => baseFacts.some((f) => f.icon === ic);
     const c = P.contact || {};
     const extraFacts = [];
-    if (t(c.location)) extraFacts.push({ icon: "location", label: { th: "ที่อยู่", en: "Location" }, value: c.location });
-    if (c.email) extraFacts.push({ icon: "email", label: { th: "อีเมล", en: "Email" }, value: c.email, url: `mailto:${c.email}` });
-    if (c.phone) extraFacts.push({ icon: "phone", label: { th: "โทรศัพท์", en: "Phone" }, value: c.phone, url: `tel:${String(c.phone).replace(/[^\d+]/g, "")}` });
+    if (t(c.location) && !hasIcon("location")) extraFacts.push({ icon: "location", label: { th: "ที่อยู่", en: "Location" }, value: c.location });
+    if (c.email && !hasIcon("email")) extraFacts.push({ icon: "email", label: { th: "อีเมล", en: "Email" }, value: c.email, url: `mailto:${c.email}` });
+    if (c.phone && !hasIcon("phone")) extraFacts.push({ icon: "phone", label: { th: "โทรศัพท์", en: "Phone" }, value: c.phone, url: `tel:${String(c.phone).replace(/[^\d+]/g, "")}` });
 
-    $("#facts").innerHTML = [...(P.facts || []), ...extraFacts]
+    $("#facts").innerHTML = [...baseFacts, ...extraFacts]
       .map((f) => {
         const v = t(f.value);
         const isSelf = f.url && /^(mailto:|tel:)/i.test(f.url);
@@ -153,9 +169,11 @@
       cvLabel.textContent = ui("cta_print_cv");
     }
 
-    const socials = (P.socials || []).filter((s) => s.url).map((s) =>
-      `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" aria-label="${esc(s.type)}" title="${esc(s.type)}">${icon(s.type)}</a></li>`
-    ).join("");
+    const socials = (P.socials || []).filter((s) => s.url).map((s) => {
+      const u = safeUrl(s.url);
+      const isSelf = /^(mailto:|tel:)/i.test(u);
+      return `<li><a href="${esc(u)}"${isSelf ? "" : ' target="_blank" rel="noopener"'} aria-label="${esc(s.type)}" title="${esc(s.type)}">${icon(s.type)}</a></li>`;
+    }).join("");
     $("#hero-socials").innerHTML = socials;
     $("#contact-socials").innerHTML = socials;
 
@@ -178,7 +196,18 @@
     const paras = t(P.about) || [];
     const list = Array.isArray(paras) ? paras : [paras];
     const likes = P.likes || [];
-    $("#about").hidden = !(list.length || likes.length);
+    const pers = P.personal || {};
+    const pills = [
+      t(pers.birthdate) && `🎂 ${t(pers.birthdate)}${t(pers.age) ? ` (${t(pers.age)})` : ""}`,
+      t(pers.interests) && `💡 ${t(pers.interests)}`,
+      t(pers.hobbies) && `📷 ${t(pers.hobbies)}`,
+    ].filter(Boolean);
+    const strip = $("#personal-strip");
+    if (strip) {
+      strip.hidden = !pills.length;
+      strip.innerHTML = pills.map((p) => `<span class="personal-pill">${esc(p)}</span>`).join("");
+    }
+    $("#about").hidden = !(list.length || likes.length || pills.length);
     $("#pillars").innerHTML = likes
       .map((l, i) => `<div class="pillar tilt reveal" data-d="${(i * 0.08).toFixed(2)}"><span class="pillar-emoji">${esc(l.emoji)}</span><h3>${esc(t(l.title))}</h3><p>${esc(t(l.text))}</p></div>`)
       .join("");
@@ -258,6 +287,22 @@
     applyDelays($("#projects-grid"));
   }
 
+  function renderNotes() {
+    const posts = P.posts || [];
+    $("#notes").hidden = !posts.length;
+    $("#notes-grid").innerHTML = posts.map((p, i) => `
+      <button type="button" class="note-card tilt reveal" data-note-idx="${i}" data-d="${((i % 3) * 0.08).toFixed(2)}">
+        <div class="note-top">
+          <span class="note-emoji">${esc(p.emoji || "💡")}</span>
+          ${t(p.tag) ? `<span class="chip">${esc(t(p.tag))}</span>` : ""}
+        </div>
+        <h3>${esc(t(p.title))}</h3>
+        <p>${esc(t(p.body))}</p>
+        ${p.date ? `<span class="note-date">${esc(p.date)}</span>` : ""}
+      </button>`).join("");
+    applyDelays($("#notes-grid"));
+  }
+
   function renderEducation() {
     const edu = P.education || [], certs = P.certifications || [];
     $("#education").hidden = !(edu.length || certs.length);
@@ -283,11 +328,16 @@
     }
     main.hidden = !(c.email || gh || first);
     $("#copy-email").hidden = !c.email;
+    const cl = $("#copy-line");
+    if (cl) {
+      cl.hidden = !c.line;
+      if (c.line) cl.querySelector("span").textContent = lang === "en" ? `Copy LINE: ${c.line}` : `คัดลอก LINE: ${c.line}`;
+    }
   }
 
   function finalizeSections() {
     let n = 0;
-    ["about", "experience", "skills", "projects", "education", "contact"].forEach((id) => {
+    ["about", "experience", "skills", "projects", "notes", "education", "contact"].forEach((id) => {
       const sec = document.getElementById(id);
       const link = $(`#site-nav a[href="#${id}"]`);
       const visible = sec && !sec.hidden;
@@ -296,7 +346,7 @@
     });
   }
 
-  /* ---------- project modal ---------- */
+  /* ---------- modals ---------- */
   function openProjectModal(idx) {
     const p = (P.projects || [])[idx];
     if (!p) return;
@@ -316,6 +366,17 @@
     $("#pm-close").focus();
   }
   function closeProjectModal() { $("#project-modal").hidden = true; }
+
+  function openNoteModal(idx) {
+    const p = (P.posts || [])[idx];
+    if (!p) return;
+    $("#nm-meta").textContent = [p.date, t(p.tag)].filter(Boolean).join(" · ");
+    $("#nm-title").textContent = `${p.emoji || "💡"} ${t(p.title)}`;
+    $("#nm-body").textContent = t(p.body);
+    $("#note-modal").hidden = false;
+    $("#nm-close").focus();
+  }
+  function closeNoteModal() { $("#note-modal").hidden = true; }
 
   /* ---------- mascot behaviour ---------- */
   let lastLine = -1;
@@ -534,11 +595,24 @@
     clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("is-shown"), 2600);
   }
 
+  function syncStyleUI() {
+    const formal = root.dataset.style === "formal";
+    const stBtn = $("#style-toggle");
+    const navSt = $("#nav-style-toggle");
+    const lbl = ui(formal ? "style_to_cute" : "style_to_formal");
+    if (stBtn) {
+      stBtn.textContent = formal ? "🐾" : "💼";
+      stBtn.title = lbl;
+      stBtn.setAttribute("aria-label", lbl);
+    }
+    if (navSt) navSt.textContent = lbl;
+  }
+
   function renderAll() {
     root.lang = lang;
     $$(".lang-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-    renderBindings(); renderHero(); renderAbout(); renderExperience(); renderSkills(); renderProjects(); renderEducation(); renderContact();
-    finalizeSections(); updateCount(); startRotator();
+    renderBindings(); renderHero(); renderAbout(); renderExperience(); renderSkills(); renderProjects(); renderNotes(); renderEducation(); renderContact();
+    finalizeSections(); updateCount(); startRotator(); syncStyleUI();
     $("#sound-toggle").textContent = soundOn ? "🔊" : "🔇";
     $("#sound-toggle").setAttribute("aria-pressed", String(soundOn));
     $("#sound-toggle").setAttribute("aria-label", ui("sound"));
@@ -560,6 +634,9 @@
           pet = P.defaultPet;
           mountMascot();
         }
+        if (!store.get("style", "") && (P.defaultStyle === "formal" || P.defaultStyle === "cute")) {
+          root.dataset.style = P.defaultStyle;
+        }
         renderAll();
       }
     } catch (e) {}
@@ -579,6 +656,16 @@
       root.dataset.theme = next; store.set("theme", next);
       burst(e.clientX, e.clientY, next === "dark" ? ["⭐", "🌙", "✨"] : ["☀️", "✨", "🌼"], 8);
     });
+    const toggleStyle = () => {
+      const next = root.dataset.style === "formal" ? "cute" : "formal";
+      root.dataset.style = next;
+      store.set("style", next);
+      syncStyleUI();
+      toast(ui(next === "formal" ? "style_to_formal" : "style_to_cute").replace(/สลับเป็น|Switch to /, "✓ "));
+    };
+    $("#style-toggle")?.addEventListener("click", toggleStyle);
+    $("#nav-style-toggle")?.addEventListener("click", () => { toggleStyle(); $("#site-nav").classList.remove("is-open"); $("#menu-toggle").setAttribute("aria-expanded", "false"); });
+
     $("#pet-toggle").addEventListener("click", (e) => {
       pet = pet === "dog" ? "cat" : "dog"; store.set("pet", pet);
       mountMascot(); playSound();
@@ -615,6 +702,7 @@
       if (e.key === "Escape") {
         closeMenu();
         closeProjectModal();
+        closeNoteModal();
       }
     });
     document.addEventListener("click", (e) => { if (nav.classList.contains("is-open") && !nav.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(); });
@@ -634,6 +722,13 @@
     $("#pm-close").addEventListener("click", closeProjectModal);
     $("#project-modal").addEventListener("click", (e) => { if (e.target === $("#project-modal")) closeProjectModal(); });
 
+    $("#notes-grid")?.addEventListener("click", (e) => {
+      const card = e.target.closest("[data-note-idx]");
+      if (card) openNoteModal(Number(card.dataset.noteIdx));
+    });
+    $("#nm-close")?.addEventListener("click", closeNoteModal);
+    $("#note-modal")?.addEventListener("click", (e) => { if (e.target === $("#note-modal")) closeNoteModal(); });
+
     $("#copy-email").addEventListener("click", async (e) => {
       const email = P.contact?.email || "";
       try { await navigator.clipboard.writeText(email); } catch (err) {
@@ -641,6 +736,11 @@
         document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
       }
       toast(ui("copied")); burst(e.clientX, e.clientY, ["💌", "❤️", "✨"], 7);
+    });
+    $("#copy-line")?.addEventListener("click", async (e) => {
+      const line = P.contact?.line || "";
+      try { await navigator.clipboard.writeText(line); } catch (err) {}
+      toast(ui("copied_line")); burst(e.clientX, e.clientY, ["💬", "✨"], 7);
     });
 
     addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; if (!eyeRaf) eyeRaf = requestAnimationFrame(moveEyes); }, { passive: true });
@@ -658,6 +758,9 @@
       if (opts.applyPet && (P.defaultPet === "dog" || P.defaultPet === "cat")) {
         pet = P.defaultPet;
         mountMascot();
+      }
+      if (opts.applyStyle && (P.defaultStyle === "formal" || P.defaultStyle === "cute")) {
+        root.dataset.style = P.defaultStyle;
       }
       renderAll();
     },
@@ -677,4 +780,7 @@
   setupPawTrail();
   setupTilt();
   loadProfileFromStore();
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
+  }
 })();

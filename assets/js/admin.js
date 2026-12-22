@@ -499,13 +499,13 @@
     const t = L();
     const facts = draft.facts || [];
     const socials = draft.socials || [];
-    const socialTypes = ["github", "linkedin", "facebook", "line", "x", "instagram", "youtube", "tiktok", "website"];
-    const factIcons = ["building", "heart", "github", "location", "email", "phone", "website"];
+    const socialTypes = ["github", "line", "email", "linkedin", "facebook", "x", "instagram", "youtube", "tiktok", "website"];
+    const factIcons = ["building", "cake", "camera", "line", "heart", "github", "location", "email", "phone", "website"];
 
     return `
       <h3 class="adm-section-title">ข้อมูลหลัก (Hero)</h3>
       ${fieldBi("ชื่อ / ชื่อเล่นบนเว็บ (TH | EN)", "name")}
-      ${fieldText("ไอคอนย่อ / อักษรย่อ", "initials", "text", "🐾")}
+      ${fieldText("ไอคอนย่อ / อักษรย่อ", "initials", "text", "SD")}
       ${fieldBi("ตำแหน่ง / บทบาท (TH | EN)", "role")}
       ${fieldBi("คำแนะนำตัวสั้น ๆ (TH | EN)", "tagline", true)}
       <div class="adm-grid-2">
@@ -517,19 +517,23 @@
           </select>
         </div>
         <div class="adm-field">
-          <label>สถานะหน้าการ์ด</label>
-          <label class="adm-check">
-            <input type="checkbox" data-bool-path="available" ${draft.available !== false ? "checked" : ""} />
-            <span>พร้อมรับงาน / ยินดีที่ได้รู้จัก</span>
-          </label>
+          <label>สไตล์เว็บไซต์เริ่มต้น (Default Style)</label>
+          <select class="adm-select" data-path="defaultStyle">
+            <option value="cute" ${draft.defaultStyle !== "formal" ? "selected" : ""}>🐾 โหมดน่ารัก (Cute Pet)</option>
+            <option value="formal" ${draft.defaultStyle === "formal" ? "selected" : ""}>💼 โหมดทางการ (Executive)</option>
+          </select>
         </div>
       </div>
+      <label class="adm-check">
+        <input type="checkbox" data-bool-path="available" ${draft.available !== false ? "checked" : ""} />
+        <span>พร้อมทำงานและเรียนรู้สิ่งใหม่</span>
+      </label>
 
       <div class="adm-field">
         <label>รูปโปรไฟล์ (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF/GPS อัตโนมัติ)</label>
         <div class="photo-preview-row">
           ${draft.photo ? `<img class="photo-thumb" src="${esc(Sec.safeUrl(draft.photo))}" alt="preview" />` : ""}
-          <input class="adm-input" type="text" data-path="photo" value="${esc(draft.photo || "")}" placeholder="assets/img/... หรือ https://..." />
+          <input class="adm-input" type="text" data-path="photo" value="${esc(draft.photo || "")}" placeholder="assets/img/avatar.webp" />
           <label class="btn btn-ghost btn-sm">
             ${esc(t.upload_img)}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-target="photo" data-prefix="avatar" data-maxdim="640" />
@@ -538,11 +542,18 @@
       </div>
       ${fieldText("ลิงก์ไฟล์ CV (PDF) — ถ้าเว้นว่าง ปุ่มจะใช้พิมพ์หน้าเว็บเป็น CV แทน", "cvUrl", "text", "assets/cv.pdf")}
 
+      <h3 class="adm-section-title">ประวัติส่วนตัว (ใช้ในหน้าเรซูเม่ / การ์ด)</h3>
+      ${fieldBi("วันเกิด (TH | EN)", "personal.birthdate")}
+      ${fieldBi("อายุ (TH | EN)", "personal.age")}
+      ${fieldBi("สิ่งที่ชอบ (TH | EN)", "personal.interests")}
+      ${fieldBi("งานอดิเรก (TH | EN)", "personal.hobbies")}
+
       <h3 class="adm-section-title">ช่องทางติดต่อ</h3>
       <div class="adm-grid-2">
         ${fieldText("อีเมล (Email)", "contact.email", "email", "name@example.com")}
         ${fieldText("โทรศัพท์ (Phone)", "contact.phone", "tel", "08x-xxx-xxxx")}
       </div>
+      ${fieldText("LINE ID", "contact.line", "text", "ACER4551")}
       ${fieldBi("ที่อยู่ / จังหวัด (TH | EN)", "contact.location")}
 
       <h3 class="adm-section-title">ข้อมูลเด่นในการ์ด (Facts) <button type="button" class="btn btn-ghost btn-sm" data-add="facts">${esc(t.add)}</button></h3>
@@ -709,6 +720,7 @@
   function renderTabPortfolio() {
     const t = L();
     const projects = draft.projects || [];
+    const posts = draft.posts || [];
     const edu = draft.education || [];
     const certs = draft.certifications || [];
 
@@ -750,6 +762,26 @@
           </div>
         </div>`).join("")}
 
+      <h3 class="adm-section-title">บันทึกไอที & บทความ (IT Notes) <button type="button" class="btn btn-ghost btn-sm" data-add="posts">${esc(t.add)}</button></h3>
+      ${posts.map((p, i) => `
+        <div class="adm-card">
+          <div class="adm-card-head">
+            <span>${esc(p.emoji || "💡")} #${i + 1} · ${esc(biGet(p.title, App.getLang()) || "Note")}</span>
+            <div class="adm-card-tools">
+              <button type="button" class="adm-icon-sm" data-move="posts" data-idx="${i}" data-dir="-1">${t.up}</button>
+              <button type="button" class="adm-icon-sm" data-move="posts" data-idx="${i}" data-dir="1">${t.down}</button>
+              <button type="button" class="adm-icon-sm del" data-del="posts" data-idx="${i}">🗑</button>
+            </div>
+          </div>
+          <div class="adm-grid-2">
+            <div class="adm-field"><label>อิโมจิ</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "💡")}" /></div>
+            <div class="adm-field"><label>วันที่ (YYYY-MM-DD)</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="date" value="${esc(p.date || "")}" /></div>
+          </div>
+          ${fieldBi("หมวดหมู่ (TH | EN)", `posts.${i}.tag`)}
+          ${fieldBi("หัวข้อ (TH | EN)", `posts.${i}.title`)}
+          ${fieldBi("เนื้อหา (TH | EN)", `posts.${i}.body`, true)}
+        </div>`).join("")}
+
       <h3 class="adm-section-title">การศึกษา <button type="button" class="btn btn-ghost btn-sm" data-add="education">${esc(t.add)}</button></h3>
       ${edu.map((e, i) => `
         <div class="adm-card">
@@ -776,8 +808,17 @@
     const sess = GH.getSessionInfo();
     const posture = Sec.getPosture(sess);
     const idleMins = GH.getIdleMinutes();
+    let expiryWarn = "";
+    if (sess?.expiry) {
+      const expTime = Date.parse(sess.expiry);
+      const daysLeft = Number.isNaN(expTime) ? 999 : Math.ceil((expTime - Date.now()) / 86400000);
+      if (daysLeft <= 7) {
+        expiryWarn = `<div class="adm-warn">⚠️ ${lang === "en" ? `GitHub Token expires in ${Math.max(0, daysLeft)} day(s) (${sess.expiry})` : `GitHub Token จะหมดอายุใน ${Math.max(0, daysLeft)} วัน (${sess.expiry})`}</div>`;
+      }
+    }
 
     return `
+      ${expiryWarn}
       <h3 class="adm-section-title">สถานะความปลอดภัยระบบ (Security Posture)</h3>
       <div class="posture-list">
         ${posture.map((p) => `
@@ -1034,6 +1075,7 @@
       experience: () => ({ period: { th: "2567 – ปัจจุบัน", en: "2024 – Present" }, current: false, title: { th: "ตำแหน่ง", en: "Role" }, org: { th: "องค์กร", en: "Organization" }, points: { th: [], en: [] }, tags: [] }),
       skills: () => ({ group: { th: "กลุ่มทักษะ", en: "Skill Group" }, items: [{ name: "Skill", level: 80 }] }),
       projects: () => ({ emoji: "💻", image: "", title: { th: "ชื่อโปรเจกต์", en: "Project Title" }, desc: { th: "รายละเอียด", en: "Description" }, year: String(new Date().getFullYear()), category: "IT", tags: [], url: "", repo: "" }),
+      posts: () => ({ date: new Date().toISOString().slice(0, 10), emoji: "💡", tag: { th: "ไอที", en: "IT" }, title: { th: "หัวข้อบันทึก", en: "Note Title" }, body: { th: "เนื้อหา...", en: "Content..." } }),
       education: () => ({ period: { th: "", en: "" }, degree: { th: "ปริญญา / สาขา", en: "Degree" }, school: { th: "สถาบัน", en: "Institution" } }),
       certifications: () => ({ period: { th: "", en: "" }, degree: { th: "ใบรับรอง", en: "Certification" }, school: { th: "ผู้รับรอง", en: "Issuer" } }),
     };
@@ -1174,17 +1216,30 @@
     }
   }
 
+  function summarizeDiff(baseObj, nextObj) {
+    const keys = ["name", "role", "tagline", "photo", "personal", "facts", "contact", "socials", "stats", "likes", "about", "experience", "skills", "projects", "posts", "education", "certifications", "defaultPet", "defaultStyle"];
+    return keys.filter((k) => JSON.stringify(baseObj?.[k]) !== JSON.stringify(nextObj?.[k]));
+  }
+
   async function handlePublish() {
     const t = L();
+    const base = baselineJson ? JSON.parse(baselineJson) : {};
+    const changed = summarizeDiff(base, draft);
+    if (changed.length) {
+      const promptMsg = App.getLang() === "en"
+        ? `Ready to commit changes to GitHub (${changed.join(", ")})?`
+        : `ยืนยันการบันทึกข้อมูลขึ้น GitHub (${changed.length} ส่วน: ${changed.join(", ")})?`;
+      if (!confirm(promptMsg)) return;
+    }
     const btn = $("#studio-publish");
-    const msg = ($("#commit-msg")?.value || "").trim() || "Update profile via Admin Studio";
+    const msg = ($("#commit-msg")?.value || "").trim() || `Update ${changed.join(", ") || "profile"} via Admin Studio`;
     btn.disabled = true;
     btn.textContent = t.publishing;
     try {
       const res = await GH.commitProfile(draft, msg);
       draft = JSON.parse(JSON.stringify(res.profile));
       baselineJson = JSON.stringify(res.profile);
-      App.setProfile(draft, { applyPet: true });
+      App.setProfile(draft, { applyPet: true, applyStyle: true });
       revLoaded = false;
       updateDirtyIndicator();
       updateAdminChrome();

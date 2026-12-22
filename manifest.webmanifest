@@ -1,0 +1,17 @@
+{
+  "name": "สมรักษ์ ดิษสละ · Profile & Resume",
+  "short_name": "Somrak Profile",
+  "description": "โปรไฟล์และประวัติการทำงานของ นาย สมรักษ์ ดิษสละ — สำนักงานสัตวแพทย์สาธารณสุข",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff6e8",
+  "theme_color": "#fff6e8",
+  "icons": [
+    {
+      "src": "assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

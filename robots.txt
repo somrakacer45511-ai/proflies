@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://somrakacer45511-ai.github.io/proflies/sitemap.xml
