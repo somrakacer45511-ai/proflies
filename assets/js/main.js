@@ -6,24 +6,33 @@
   const root = document.documentElement;
   const $ = (s, c = document) => c.querySelector(s);
   const $$ = (s, c = document) => Array.from(c.querySelectorAll(s));
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const finePointer = matchMedia("(pointer: fine)").matches;
+  const store = {
+    get: (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
+  };
 
   let lang = UI[root.lang] ? root.lang : "th";
+  let pet = root.dataset.pet === "dog" ? "dog" : "cat";
   let filter = "__all";
   let firstRender = true;
+  let petCount = parseInt(store.get("petCount", "0"), 10) || 0;
+  let soundOn = store.get("sound", "1") === "1";
 
   /* ---------- helpers ---------- */
-  const esc = (s) =>
-    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  // Pick the right language from {th, en} or return plain values as-is.
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const t = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v[lang] ?? v.th ?? v.en ?? "" : v ?? "");
-  const ui = (k) => (UI[lang] && UI[lang][k]) || (UI.th && UI.th[k]) || "";
+  const ui = (k) => { const v = (UI[lang] && UI[lang][k]) ?? (UI.th && UI.th[k]); return v ?? ""; };
   const safeUrl = (u) => (/^(https?:|mailto:|tel:|\/|\.|#|assets\/)/i.test(u || "") ? u : "#");
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 
   const ICONS = {
     github: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
     linkedin: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10v7M8 7v.01M12 17v-4a2 2 0 0 1 4 0v4M12 10v7"/>',
     facebook: '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v2H7v4h3v7h4v-7h3l1-4h-4V8Z"/>',
-    line: '<path d="M12 3.5c-5 0-9 3.2-9 7.2 0 3.6 3.2 6.6 7.5 7.1.3.1.7.2.8.5.1.2 0 .6 0 .9l-.1.8c0 .2-.2.9.8.5s5.5-3.3 7.5-5.6c1.4-1.5 2-3 2-4.2 0-4-4-7.2-9-7.2Z"/><path d="M7.5 9v3.5h2M11.5 9v3.5M14 12.5V9l2.5 3.5V9"/>',
+    line: '<path d="M12 3.5c-5 0-9 3.2-9 7.2 0 3.6 3.2 6.6 7.5 7.1.3.1.7.2.8.5.1.2 0 .6 0 .9l-.1.8c0 .2-.2.9.8.5s5.5-3.3 7.5-5.6c1.4-1.5 2-3 2-4.2 0-4-4-7.2-9-7.2Z"/>',
     x: '<path d="M4 4l16 16M20 4 4 20"/>',
     instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5v.01"/>',
     youtube: '<rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3V9Z"/>',
@@ -32,191 +41,187 @@
     email: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/>',
     location: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    building: '<path d="M4 21V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v16M14 10h5a1 1 0 0 1 1 1v10M3 21h18M8 8h2M8 12h2M8 16h2"/>',
+    heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10Z"/>',
     external: '<path d="M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   };
-  const icon = (name) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ICONS.website}</svg>`;
+  const icon = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ICONS.website}</svg>`;
+  const PAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.3" rx="5" ry="4.2"/><ellipse cx="5.2" cy="10.6" rx="2.1" ry="2.8"/><ellipse cx="9.4" cy="5.8" rx="2.1" ry="2.9"/><ellipse cx="14.6" cy="5.8" rx="2.1" ry="2.9"/><ellipse cx="18.8" cy="10.6" rx="2.1" ry="2.8"/></svg>';
 
-  const hideIfEmpty = (sectionId, list) => {
-    const el = document.getElementById(sectionId);
-    if (el) el.hidden = !(list && list.length);
-  };
+  /* ---------- mascots ---------- */
+  const eye = (cx, cy) => `<g class="eye"><circle class="white" cx="${cx}" cy="${cy}" r="17" stroke-width="4"/><g class="pupil"><circle class="dark" cx="${cx}" cy="${cy}" r="9.5"/><circle fill="#fff" stroke="none" cx="${cx + 3.5}" cy="${cy - 4}" r="3.4"/></g></g>`;
+  const CAT = `<svg viewBox="0 0 220 200" aria-hidden="true">
+    <path class="fur" stroke-linejoin="round" d="M36 84 L46 16 L100 54 Z"/><path class="fur" stroke-linejoin="round" d="M184 84 L174 16 L120 54 Z"/>
+    <path class="pink" stroke="none" d="M52 64 L55 34 L81 52 Z"/><path class="pink" stroke="none" d="M168 64 L165 34 L139 52 Z"/>
+    <ellipse class="fur" cx="110" cy="116" rx="84" ry="70"/>
+    <path class="line fur2" stroke="hsl(25 80% 52%)" d="M110 48v16M94 51l3 13M126 51l-3 13"/>
+    ${eye(76, 110)}${eye(144, 110)}
+    <g class="happy-eyes"><path class="line" stroke-width="5" d="M62 114q14-16 28 0"/><path class="line" stroke-width="5" d="M130 114q14-16 28 0"/></g>
+    <ellipse class="blush" cx="52" cy="136" rx="12" ry="7"/><ellipse class="blush" cx="168" cy="136" rx="12" ry="7"/>
+    <path fill="hsl(350 80% 70%)" stroke-width="3.5" stroke-linejoin="round" d="M102 128h16l-8 9z"/>
+    <path class="line" d="M110 137c-2 9-12 11-18 5M110 137c2 9 12 11 18 5"/>
+    <path class="line" stroke-width="3" d="M30 128l-22-5M30 140l-22 3M190 128l22-5M190 140l22 3"/>
+  </svg>`;
+  const DOG = `<svg viewBox="0 0 220 200" aria-hidden="true">
+    <ellipse class="ear" cx="40" cy="104" rx="26" ry="54" transform="rotate(14 40 104)"/><ellipse class="ear" cx="180" cy="104" rx="26" ry="54" transform="rotate(-14 180 104)"/>
+    <ellipse class="fur" cx="110" cy="108" rx="76" ry="72"/>
+    <ellipse class="fur2" stroke="none" cx="144" cy="88" rx="28" ry="30" opacity=".85"/>
+    ${eye(80, 98)}${eye(140, 98)}
+    <g class="happy-eyes"><path class="line" stroke-width="5" d="M66 102q14-16 28 0"/><path class="line" stroke-width="5" d="M126 102q14-16 28 0"/></g>
+    <path class="line" stroke-width="4" d="M62 70q16-10 32-2M126 68q16-8 32 2"/>
+    <ellipse class="snout" cx="110" cy="138" rx="40" ry="30"/>
+    <ellipse class="blush" cx="56" cy="130" rx="11" ry="7"/><ellipse class="blush" cx="164" cy="130" rx="11" ry="7"/>
+    <ellipse class="dark" cx="110" cy="122" rx="14" ry="10"/><ellipse fill="#fff" stroke="none" cx="105" cy="119" rx="4" ry="2.5" opacity=".7"/>
+    <path class="line" d="M110 132v10M110 142c-4 9-16 11-22 3M110 142c4 9 16 11 22 3"/>
+    <path class="tongue" stroke-width="3.5" stroke-linejoin="round" d="M104 150c0 20 20 20 20 0z"/>
+  </svg>`;
 
   /* ---------- renderers ---------- */
-  function renderSimpleBindings() {
-    const map = {
-      name: t(P.name),
-      role: t(P.role),
-      tagline: t(P.tagline),
-      initials: P.initials || "",
-      email: P.contact?.email || "",
-    };
+  function renderBindings() {
+    const map = { name: t(P.name), role: t(P.role), tagline: t(P.tagline), initials: P.initials || "🐾" };
     $$("[data-bind]").forEach((el) => (el.textContent = map[el.dataset.bind] ?? ""));
     $$("[data-i18n]").forEach((el) => (el.textContent = ui(el.dataset.i18n)));
-
-    document.title = `${t(P.name)} — ${t(P.role)}`;
+    document.title = `${t(P.name)} · ${t(P.role)} 🐾`;
     const desc = $('meta[name="description"]');
-    if (desc) desc.setAttribute("content", t(P.tagline));
+    if (desc) desc.setAttribute("content", `${t(P.tagline)}`);
   }
 
   function renderHero() {
-    // photo
-    const av = $("#avatar");
-    const existing = $("img", av);
-    if (P.photo && !existing) {
-      const img = new Image();
-      img.src = P.photo;
-      img.alt = t(P.name);
-      img.onerror = () => img.remove();
-      av.appendChild(img);
-    } else if (existing) existing.alt = t(P.name);
+    const bm = $(".brand-mark");
+    if (P.photo && bm) {
+      let img = $("img", bm);
+      if (!img) {
+        img = new Image();
+        img.src = safeUrl(P.photo);
+        img.alt = t(P.name);
+        img.onerror = () => { img.remove(); bm.textContent = P.initials || "🐾"; };
+        bm.textContent = "";
+        bm.appendChild(img);
+      } else {
+        img.alt = t(P.name);
+      }
+    }
 
-    // status
     const badge = $("#status-badge");
     badge.classList.toggle("is-busy", P.available === false);
     $("[data-i18n]", badge).textContent = ui(P.available === false ? "busy" : "available");
 
-    // facts
     const c = P.contact || {};
-    const facts = [];
-    if (c.location) facts.push(["location", ui("fact_location"), esc(t(c.location))]);
-    if (c.email) facts.push(["email", ui("fact_email"), `<a href="mailto:${esc(c.email)}">${esc(c.email)}</a>`]);
-    if (c.phone) facts.push(["phone", ui("fact_phone"), `<a href="tel:${esc(String(c.phone).replace(/[^\d+]/g, ""))}">${esc(c.phone)}</a>`]);
-    $("#facts").innerHTML = facts
-      .map(([ic, label, val]) => `<div class="fact">${icon(ic)}<div><dt>${esc(label)}</dt><dd>${val}</dd></div></div>`)
+    const extraFacts = [];
+    if (c.location) extraFacts.push({ icon: "location", label: { th: "ที่อยู่", en: "Location" }, value: c.location });
+    if (c.email) extraFacts.push({ icon: "email", label: { th: "อีเมล", en: "Email" }, value: c.email, url: `mailto:${c.email}` });
+    if (c.phone) extraFacts.push({ icon: "phone", label: { th: "โทรศัพท์", en: "Phone" }, value: c.phone, url: `tel:${String(c.phone).replace(/[^\d+]/g, "")}` });
+
+    $("#facts").innerHTML = [...(P.facts || []), ...extraFacts]
+      .map((f) => {
+        const v = t(f.value);
+        const isSelf = f.url && /^(mailto:|tel:)/i.test(f.url);
+        const val = f.url
+          ? `<a href="${esc(safeUrl(f.url))}"${isSelf ? "" : ' target="_blank" rel="noopener"'}>${esc(v)}</a>`
+          : esc(v);
+        return `<li class="fact"><span class="fact-ic">${icon(f.icon)}</span><div><span class="fact-k">${esc(t(f.label))}</span><span class="fact-v">${val}</span></div></li>`;
+      })
       .join("");
 
-    // CV button
     const cv = $("#cta-cv");
-    if (P.cvUrl) {
-      cv.href = safeUrl(P.cvUrl);
-      cv.setAttribute("download", "");
-      cv.onclick = null;
-    } else {
-      cv.href = "#";
-      cv.removeAttribute("download");
-      cv.onclick = (e) => {
-        e.preventDefault();
-        window.print();
-      };
-    }
+    cv.hidden = !P.cvUrl;
+    if (P.cvUrl) { cv.href = safeUrl(P.cvUrl); cv.setAttribute("download", ""); }
 
-    // socials
-    const socials = (P.socials || [])
-      .filter((s) => s.url)
-      .map(
-        (s) =>
-          `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" aria-label="${esc(s.type)}" title="${esc(s.type)}">${icon(s.type)}</a></li>`
-      )
-      .join("");
+    const socials = (P.socials || []).filter((s) => s.url).map((s) =>
+      `<li><a href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener" aria-label="${esc(s.type)}" title="${esc(s.type)}">${icon(s.type)}</a></li>`).join("");
     $("#hero-socials").innerHTML = socials;
     $("#contact-socials").innerHTML = socials;
 
-    // stats
     const stats = P.stats || [];
     $("#stats").hidden = !stats.length;
-    $("#stats").innerHTML = stats
-      .map((s) => `<div class="stat"><div class="stat-value">${esc(s.value)}</div><div class="stat-label">${esc(t(s.label))}</div></div>`)
-      .join("");
+    $("#stats").innerHTML = stats.map((s) => `<div class="stat"><div class="stat-value">${esc(s.value)}</div><div class="stat-label">${esc(t(s.label))}</div></div>`).join("");
+
+    const words = (ui("marquee") || []);
+    if (words.length) {
+      const set = words.map((w) => `<span>${esc(w)}</span><span>🐾</span>`).join("");
+      $("#marquee").innerHTML = set.repeat(4);
+    }
   }
 
   function renderAbout() {
     const paras = t(P.about) || [];
     const list = Array.isArray(paras) ? paras : [paras];
-    hideIfEmpty("about", list);
+    const likes = P.likes || [];
+    $("#about").hidden = !(list.length || likes.length);
+    $("#pillars").innerHTML = likes
+      .map((l, i) => `<div class="pillar tilt reveal" style="--d:${i * 0.08}s"><span class="pillar-emoji">${esc(l.emoji)}</span><h3>${esc(t(l.title))}</h3><p>${esc(t(l.text))}</p></div>`).join("");
+    $("#about-body").hidden = !list.length;
     $("#about-body").innerHTML = list.map((p) => `<p>${esc(p)}</p>`).join("");
   }
 
   function renderExperience() {
     const list = P.experience || [];
-    hideIfEmpty("experience", list);
-    $("#timeline").innerHTML = list
-      .map((x, i) => {
-        const pts = t(x.points) || [];
-        return `<li class="tl-item reveal" style="--d:${i * 0.06}s">
-          <div class="tl-period">${esc(t(x.period))}${x.current ? `<br><span class="chip tl-current">${esc(ui("current"))}</span>` : ""}</div>
-          <div>
-            <h3 class="tl-title">${esc(t(x.title))}</h3>
-            <p class="tl-org">${esc(t(x.org))}</p>
-            ${pts.length ? `<ul class="tl-points">${pts.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
-            ${x.tags?.length ? `<div class="tags">${x.tags.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}</div>` : ""}
-          </div>
-        </li>`;
-      })
-      .join("");
+    $("#experience").hidden = !list.length;
+    $("#timeline").innerHTML = list.map((x, i) => {
+      const pts = t(x.points) || [];
+      const period = x.period ? esc(t(x.period)) : "";
+      const cur = x.current ? `<div class="chip tl-current">${esc(ui("current"))}</div>` : "";
+      const hasLeft = period || cur;
+      return `<li class="tl-item reveal${hasLeft ? "" : " no-period"}" style="--d:${i * 0.06}s">
+        ${hasLeft ? `<div class="tl-period">${period}${cur}</div>` : ""}
+        <div>
+          <h3 class="tl-title">${esc(t(x.title))}</h3>
+          <p class="tl-org">${esc(t(x.org))}</p>
+          ${pts.length ? `<ul class="tl-points">${pts.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
+          ${x.tags?.length ? `<div class="tags">${x.tags.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}</div>` : ""}
+        </div></li>`;
+    }).join("");
   }
 
   function renderSkills() {
     const groups = P.skills || [];
-    hideIfEmpty("skills", groups);
-    $("#skills-grid").innerHTML = groups
-      .map((g, i) => {
-        const items = g.items || [];
-        const leveled = items.filter((s) => typeof s.level === "number");
-        const tagged = items.filter((s) => typeof s.level !== "number");
-        const bars = leveled
-          .map((s) => {
-            const lv = Math.max(0, Math.min(100, s.level));
-            return `<div class="skill">
-              <div class="skill-row"><span>${esc(t(s.name))}</span><span class="skill-lv">${lv}%</span></div>
-              <div class="bar" role="progressbar" aria-valuenow="${lv}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t(s.name))}"><span style="--w:${lv}%"></span></div>
-            </div>`;
-          })
-          .join("");
-        const tags = tagged.length
-          ? `<div class="skill-tags">${tagged.map((s) => `<span>${esc(t(s.name))}</span>`).join("")}</div>`
-          : "";
-        return `<div class="skill-group reveal" style="--d:${i * 0.08}s"><h3>${esc(t(g.group))}</h3>${bars}${tags}</div>`;
-      })
-      .join("");
+    $("#skills").hidden = !groups.length;
+    $("#skills-grid").innerHTML = groups.map((g, i) => {
+      const items = g.items || [];
+      const bars = items.filter((s) => typeof s.level === "number").map((s) => {
+        const lv = Math.max(0, Math.min(100, s.level));
+        return `<div class="skill"><div class="skill-row"><span>${esc(t(s.name))}</span><span class="skill-lv">${lv}%</span></div>
+          <div class="bar" role="progressbar" aria-valuenow="${lv}" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t(s.name))}"><span style="--w:${lv}%"></span></div></div>`;
+      }).join("");
+      const tagged = items.filter((s) => typeof s.level !== "number");
+      const tags = tagged.length ? `<div class="skill-tags">${tagged.map((s) => `<span>${esc(t(s.name))}</span>`).join("")}</div>` : "";
+      return `<div class="skill-group tilt reveal" style="--d:${i * 0.08}s"><h3>${esc(t(g.group))}</h3>${bars}${tags}</div>`;
+    }).join("");
   }
 
   function renderProjects() {
     const list = P.projects || [];
-    hideIfEmpty("projects", list);
-
+    $("#projects").hidden = !list.length;
     const cats = [...new Set(list.map((p) => p.category).filter(Boolean))];
     if (filter !== "__all" && !cats.includes(filter)) filter = "__all";
     const filters = $("#project-filters");
     filters.hidden = cats.length < 2;
     filters.innerHTML = [["__all", ui("all")], ...cats.map((c) => [c, c])]
-      .map(([v, label]) => `<button type="button" data-filter="${esc(v)}" aria-pressed="${v === filter}">${esc(label)}</button>`)
-      .join("");
+      .map(([v, l]) => `<button type="button" data-filter="${esc(v)}" aria-pressed="${v === filter}">${esc(l)}</button>`).join("");
 
-    $("#projects-grid").innerHTML = list
-      .map((p, i) => {
-        const title = t(p.title);
-        const hue = (i * 47 + 168) % 360;
-        const cover = p.image
-          ? `<img src="${esc(safeUrl(p.image))}" alt="${esc(title)}" loading="lazy">`
-          : `<div class="cover-art" style="--h:${hue};--x:${20 + ((i * 30) % 60)}%;--y:${15 + ((i * 25) % 50)}%"></div><span class="cover-label">${String(i + 1).padStart(2, "0")}</span>`;
-        const links = [
-          p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
-          p.repo && `<a href="${esc(safeUrl(p.repo))}" target="_blank" rel="noopener">${esc(ui("code"))} ${icon("github")}</a>`,
-        ].filter(Boolean);
-        const hidden = filter !== "__all" && p.category !== filter;
-        return `<article class="project reveal${hidden ? " is-hidden" : ""}" data-category="${esc(p.category || "")}" style="--d:${(i % 3) * 0.08}s">
-          <div class="project-cover">${cover}</div>
-          <div class="project-body">
-            <p class="project-meta">${[p.year, p.category].filter(Boolean).map(esc).join(" · ")}</p>
-            <h3>${esc(title)}</h3>
-            <p>${esc(t(p.desc))}</p>
-            ${p.tags?.length ? `<div class="tags">${p.tags.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}</div>` : ""}
-            ${links.length ? `<div class="project-links">${links.join("")}</div>` : ""}
-          </div>
-        </article>`;
-      })
-      .join("");
+    $("#projects-grid").innerHTML = list.map((p, i) => {
+      const title = t(p.title);
+      const cover = p.image ? `<img src="${esc(safeUrl(p.image))}" alt="${esc(title)}" loading="lazy">` : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`;
+      const links = [
+        p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
+        p.repo && `<a href="${esc(safeUrl(p.repo))}" target="_blank" rel="noopener">${esc(ui("code"))} ${icon("github")}</a>`,
+      ].filter(Boolean);
+      const hidden = filter !== "__all" && p.category !== filter;
+      return `<article class="project tilt reveal${hidden ? " is-hidden" : ""}" data-category="${esc(p.category || "")}" style="--d:${(i % 3) * 0.08}s">
+        <div class="project-cover">${cover}</div>
+        <div class="project-body">
+          <p class="project-meta">${[p.year, p.category].filter(Boolean).map(esc).join(" · ")}</p>
+          <h3>${esc(title)}</h3><p>${esc(t(p.desc))}</p>
+          ${p.tags?.length ? `<div class="tags">${p.tags.map((g) => `<span class="chip">${esc(g)}</span>`).join("")}</div>` : ""}
+          ${links.length ? `<div class="project-links">${links.join("")}</div>` : ""}
+        </div></article>`;
+    }).join("");
   }
 
   function renderEducation() {
-    const edu = P.education || [];
-    const certs = P.certifications || [];
-    hideIfEmpty("education", [...edu, ...certs]);
-    const item = (e, i) => `<li class="edu-item reveal" style="--d:${i * 0.06}s">
-        <h4>${esc(t(e.degree))}</h4>
-        <p>${esc(t(e.school))}</p>
-        ${e.period ? `<p class="edu-period">${esc(t(e.period))}</p>` : ""}
-      </li>`;
+    const edu = P.education || [], certs = P.certifications || [];
+    $("#education").hidden = !(edu.length || certs.length);
+    const item = (e, i) => `<li class="edu-item tilt reveal" style="--d:${i * 0.06}s"><h4>${esc(t(e.degree))}</h4><p>${esc(t(e.school))}</p>${e.period ? `<p class="edu-period">${esc(t(e.period))}</p>` : ""}</li>`;
     $("#edu-list").innerHTML = edu.map(item).join("");
     $("#cert-list").innerHTML = certs.map(item).join("");
     $("#edu-list").parentElement.hidden = !edu.length;
@@ -224,159 +229,323 @@
   }
 
   function renderContact() {
-    const email = P.contact?.email;
-    const btn = $("#contact-email");
-    btn.hidden = !email;
-    $("#copy-email").hidden = !email;
-    if (email) btn.href = `mailto:${email}`;
+    const c = P.contact || {};
+    const main = $("#contact-main");
+    const gh = (P.socials || []).find((s) => s.type === "github" && s.url);
+    const first = (P.socials || []).find((s) => s.url);
+    if (c.email) {
+      main.href = `mailto:${c.email}`; main.removeAttribute("target");
+      $("#contact-main-label").textContent = `${ui("contact_email")} · ${c.email}`;
+    } else if (gh || first) {
+      main.href = safeUrl((gh || first).url); main.setAttribute("target", "_blank");
+      $("#contact-main-label").textContent = ui("contact_github");
+    }
+    main.hidden = !(c.email || gh || first);
+    $("#copy-email").hidden = !c.email;
+  }
+
+  // Number visible sections and hide nav links of empty ones.
+  function finalizeSections() {
+    let n = 0;
+    ["about", "experience", "skills", "projects", "education", "contact"].forEach((id) => {
+      const sec = document.getElementById(id);
+      const link = $(`#site-nav a[href="#${id}"]`);
+      const visible = sec && !sec.hidden;
+      if (link) link.hidden = !visible;
+      if (visible) { n++; const num = $(".section-num", sec); if (num) num.textContent = String(n).padStart(2, "0"); }
+    });
+  }
+
+  /* ---------- mascot behaviour ---------- */
+  let lastLine = -1;
+  const bubble = $("#bubble");
+  function say(text) {
+    bubble.textContent = text;
+    bubble.classList.remove("is-pop"); void bubble.offsetWidth; bubble.classList.add("is-pop");
+  }
+  function randomLine() {
+    const lines = ui(pet === "dog" ? "lines_dog" : "lines_cat");
+    let i; do { i = Math.floor(Math.random() * lines.length); } while (i === lastLine && lines.length > 1);
+    lastLine = i; return lines[i];
+  }
+  function updateCount() {
+    $("#pet-count").textContent = petCount ? ui("pets").replace("{n}", petCount) : ui("pets_zero");
+  }
+  function mountMascot() {
+    $("#mascot").innerHTML = pet === "dog" ? DOG : CAT;
+    $("#pet-toggle-emoji").textContent = pet === "dog" ? "🐱" : "🐶";
+    $("#pet-toggle").setAttribute("aria-label", ui(pet === "dog" ? "pet_to_cat" : "pet_to_dog"));
+    $("#pet-toggle").title = ui(pet === "dog" ? "pet_to_cat" : "pet_to_dog");
+    root.dataset.pet = pet;
+    say(randomLine());
+  }
+
+  // eyes follow the pointer
+  let eyeRaf = 0, px = 0, py = 0;
+  function moveEyes() {
+    eyeRaf = 0;
+    const m = $("#mascot"); if (!m) return;
+    const r = m.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height * 0.55;
+    const dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy) || 1;
+    const k = Math.min(1, d / 160) * 6.5;
+    $$(".pupil", m).forEach((p) => (p.style.transform = `translate(${(dx / d) * k}px, ${(dy / d) * k}px)`));
+  }
+
+  // tiny synthesized meow / woof (no audio files needed)
+  let actx;
+  function playSound() {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      const now = actx.currentTime;
+      if (pet === "cat") {
+        const g = actx.createGain(); g.connect(actx.destination);
+        const o = actx.createOscillator(); o.connect(g);
+        o.type = "triangle";
+        o.frequency.setValueAtTime(520, now); o.frequency.exponentialRampToValueAtTime(980, now + 0.16); o.frequency.exponentialRampToValueAtTime(560, now + 0.42);
+        g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(0.18, now + 0.05); g.gain.exponentialRampToValueAtTime(0.0001, now + 0.45);
+        o.start(now); o.stop(now + 0.46);
+      } else {
+        [0, 0.17].forEach((off) => {
+          const oo = actx.createOscillator(), gg = actx.createGain(), f = actx.createBiquadFilter();
+          oo.type = "sawtooth"; f.type = "lowpass"; f.frequency.value = 900;
+          oo.connect(f); f.connect(gg); gg.connect(actx.destination);
+          oo.frequency.setValueAtTime(300, now + off); oo.frequency.exponentialRampToValueAtTime(150, now + off + 0.12);
+          gg.gain.setValueAtTime(0.0001, now + off); gg.gain.exponentialRampToValueAtTime(0.22, now + off + 0.02); gg.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.14);
+          oo.start(now + off); oo.stop(now + off + 0.15);
+        });
+      }
+    } catch (e) {}
+  }
+
+  const fx = $("#fx");
+  function burst(x, y, emojis, n) {
+    if (reduceMotion) return;
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement("span");
+      el.className = "burst"; el.textContent = pick(emojis);
+      const a = rand(0, Math.PI * 2), dist = rand(50, 130);
+      el.style.cssText = `left:${x}px;top:${y}px;--dx:${Math.cos(a) * dist}px;--dy:${Math.sin(a) * dist - 40}px;--rr:${rand(-60, 60)}deg;--fs:${rand(18, 32)}px`;
+      fx.appendChild(el); setTimeout(() => el.remove(), 1000);
+    }
+  }
+  function rainPaws(emojis, n) {
+    if (reduceMotion) return;
+    for (let i = 0; i < n; i++) {
+      const el = document.createElement("span");
+      el.className = "rain"; el.textContent = pick(emojis);
+      el.style.cssText = `left:${rand(0, 100)}vw;--dur:${rand(2.4, 4.2)}s;--del:${rand(0, 1.6)}s;--fs:${rand(20, 38)}px;--rr:${rand(-360, 360)}deg`;
+      fx.appendChild(el); setTimeout(() => el.remove(), 6200);
+    }
+  }
+
+  let happyTimer;
+  function petMascot(e) {
+    petCount++; store.set("petCount", petCount); updateCount();
+    const m = $("#mascot");
+    m.classList.remove("is-happy"); void m.offsetWidth; m.classList.add("is-happy");
+    clearTimeout(happyTimer); happyTimer = setTimeout(() => m.classList.remove("is-happy"), 680);
+    say(randomLine()); playSound();
+    const r = m.getBoundingClientRect();
+    const x = e && e.clientX ? e.clientX : r.left + r.width / 2, y = e && e.clientY ? e.clientY : r.top + r.height / 3;
+    burst(x, y, pet === "dog" ? ["❤️", "🦴", "🐾", "💛"] : ["❤️", "🐟", "🐾", "💕"], 9);
+    const ms = (UI[lang].milestones || {})[petCount];
+    if (ms) { toast(ms); rainPaws(["🐾", "❤️"], 24); }
+  }
+
+  /* ---------- decorations ---------- */
+  function buildDecor() {
+    const dd = $("#doodles");
+    const items = ["🐾", "🦴", "🐟", "❤️", "⭐", "💻", "🐱", "🐶", "🐾", "☁️", "🧶", "🐾"];
+    items.forEach((e, i) => {
+      const s = document.createElement("span");
+      s.className = "doodle"; s.textContent = e;
+      s.style.cssText = `left:${(i * 83 + rand(0, 30)) % 96}%;top:${rand(4, 90)}%;font-size:${rand(22, 44)}px;--dur:${rand(7, 12)}s;--del:${rand(-8, 0)}s;--r0:${rand(-25, 0)}deg;--r1:${rand(0, 25)}deg`;
+      dd.appendChild(s);
+    });
+    const st = $("#stars");
+    for (let i = 0; i < 46; i++) {
+      const s = document.createElement("i");
+      s.style.cssText = `left:${rand(0, 100)}%;top:${rand(0, 100)}%;--s:${rand(2, 4.5)}px;--t:${rand(2, 5)}s;--d:${rand(-4, 0)}s`;
+      st.appendChild(s);
+    }
+  }
+
+  // Paw trail following the mouse
+  function setupPawTrail() {
+    if (!finePointer || reduceMotion) return;
+    let lx = 0, ly = 0, side = 1, started = false;
+    addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      if (!started) { lx = e.clientX; ly = e.clientY; started = true; return; }
+      const dx = e.clientX - lx, dy = e.clientY - ly, d = Math.hypot(dx, dy);
+      if (d < 70) return;
+      const ang = (Math.atan2(dy, dx) * 180) / Math.PI + 90;
+      side *= -1;
+      const ox = (-dy / d) * 9 * side, oy = (dx / d) * 9 * side;
+      const el = document.createElement("span");
+      el.className = "paw-trail"; el.innerHTML = PAW;
+      el.style.cssText = `left:${e.clientX + ox}px;top:${e.clientY + oy}px;--rot:${ang}deg`;
+      fx.appendChild(el); setTimeout(() => el.remove(), 1400);
+      lx = e.clientX; ly = e.clientY;
+    }, { passive: true });
+  }
+
+  // 3D tilt on cards
+  function setupTilt() {
+    if (!finePointer || reduceMotion) return;
+    document.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const el = e.target.closest && e.target.closest(".tilt");
+      $$(".tilt.is-tilting").forEach((x) => { if (x !== el) { x.classList.remove("is-tilting"); x.style.removeProperty("--rx"); x.style.removeProperty("--ry"); } });
+      if (!el) return;
+      const r = el.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
+      el.classList.add("is-tilting");
+      el.style.setProperty("--ry", `${(nx * 7).toFixed(2)}deg`);
+      el.style.setProperty("--rx", `${(-ny * 7).toFixed(2)}deg`);
+    }, { passive: true });
+  }
+
+  // Typewriter rotator
+  let rotTimer;
+  function startRotator() {
+    clearTimeout(rotTimer);
+    const el = $("#rotator-word");
+    const words = (ui("rotator_words") || []).map((s) => Array.from(s));
+    if (!words.length) return;
+    if (reduceMotion) { el.textContent = ui("rotator_words").join(" · "); return; }
+    let w = 0, i = 0, del = false;
+    const tick = () => {
+      const chars = words[w];
+      el.textContent = chars.slice(0, i).join("") || "\u200B";
+      if (!del && i === chars.length) { del = true; rotTimer = setTimeout(tick, 1400); return; }
+      if (del && i === 0) { del = false; w = (w + 1) % words.length; rotTimer = setTimeout(tick, 280); return; }
+      i += del ? -1 : 1;
+      rotTimer = setTimeout(tick, del ? 45 : 95);
+    };
+    tick();
+  }
+
+  /* ---------- reveal + scroll ---------- */
+  const revealObserver = "IntersectionObserver" in window && !reduceMotion
+    ? new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("is-visible"); revealObserver.unobserve(e.target); } }), { threshold: 0.12, rootMargin: "0px 0px -40px 0px" })
+    : null;
+  function observeReveals() {
+    $$(".reveal:not(.is-visible)").forEach((el) => {
+      if (!revealObserver || (!firstRender && el.getBoundingClientRect().top < innerHeight)) el.classList.add("is-visible");
+      else revealObserver.observe(el);
+    });
+  }
+  function setupScrollSpy() {
+    if (!("IntersectionObserver" in window)) return;
+    const links = $$("#site-nav a");
+    const byId = Object.fromEntries(links.map((a) => [a.getAttribute("href").slice(1), a]));
+    const spy = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      links.forEach((a) => a.classList.remove("is-active"));
+      byId[e.target.id]?.classList.add("is-active");
+    }), { rootMargin: "-45% 0px -50% 0px" });
+    Object.keys(byId).forEach((id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
+  }
+  function onScroll() {
+    const max = document.documentElement.scrollHeight - innerHeight;
+    const p = max > 0 ? Math.min(1, scrollY / max) : 0;
+    $("#progress-fill").style.width = `${p * 100}%`;
+    $("#progress-paw").style.left = `${p * 100}%`;
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $("#toast");
+    el.textContent = msg; el.classList.add("is-shown");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("is-shown"), 2400);
   }
 
   function renderAll() {
     root.lang = lang;
     $$(".lang-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-    renderSimpleBindings();
-    renderHero();
-    renderAbout();
-    renderExperience();
-    renderSkills();
-    renderProjects();
-    renderEducation();
-    renderContact();
+    renderBindings(); renderHero(); renderAbout(); renderExperience(); renderSkills(); renderProjects(); renderEducation(); renderContact();
+    finalizeSections(); updateCount(); startRotator();
+    $("#sound-toggle").textContent = soundOn ? "🔊" : "🔇";
+    $("#sound-toggle").setAttribute("aria-pressed", String(soundOn));
+    $("#sound-toggle").setAttribute("aria-label", ui("sound"));
     observeReveals();
     firstRender = false;
   }
 
-  /* ---------- reveal on scroll ---------- */
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const revealObserver =
-    "IntersectionObserver" in window && !reduceMotion
-      ? new IntersectionObserver(
-          (entries) =>
-            entries.forEach((e) => {
-              if (e.isIntersecting) {
-                e.target.classList.add("is-visible");
-                revealObserver.unobserve(e.target);
-              }
-            }),
-          { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
-        )
-      : null;
-
-  function observeReveals() {
-    $$(".reveal:not(.is-visible)").forEach((el) => {
-      // On language switch, show re-rendered items instantly instead of re-animating.
-      if (!revealObserver || (!firstRender && el.getBoundingClientRect().top < innerHeight)) el.classList.add("is-visible");
-      else revealObserver.observe(el);
-    });
-  }
-
-  /* ---------- active nav link ---------- */
-  function setupScrollSpy() {
-    const links = $$("#site-nav a");
-    const byId = Object.fromEntries(links.map((a) => [a.getAttribute("href").slice(1), a]));
-    if (!("IntersectionObserver" in window)) return;
-    const spy = new IntersectionObserver(
-      (entries) =>
-        entries.forEach((e) => {
-          if (!e.isIntersecting) return;
-          links.forEach((a) => a.classList.remove("is-active"));
-          byId[e.target.id]?.classList.add("is-active");
-        }),
-      { rootMargin: "-45% 0px -50% 0px" }
-    );
-    Object.keys(byId).forEach((id) => {
-      const s = document.getElementById(id);
-      if (s) spy.observe(s);
-    });
-  }
-
-  /* ---------- toast ---------- */
-  let toastTimer;
-  function toast(msg) {
-    const el = $("#toast");
-    el.textContent = msg;
-    el.classList.add("is-shown");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("is-shown"), 2200);
-  }
-
   /* ---------- events ---------- */
   function setupEvents() {
-    // language
-    $$(".lang-switch button").forEach((b) =>
-      b.addEventListener("click", () => {
-        if (b.dataset.lang === lang) return;
-        lang = b.dataset.lang;
-        try { localStorage.setItem("lang", lang); } catch (e) {}
-        renderAll();
-      })
-    );
+    $$(".lang-switch button").forEach((b) => b.addEventListener("click", () => {
+      if (b.dataset.lang === lang) return;
+      lang = b.dataset.lang; store.set("lang", lang);
+      renderAll(); mountMascot();
+    }));
 
-    // theme
-    $("#theme-toggle").addEventListener("click", () => {
+    $("#theme-toggle").addEventListener("click", (e) => {
       const next = root.dataset.theme === "dark" ? "light" : "dark";
-      root.dataset.theme = next;
-      try { localStorage.setItem("theme", next); } catch (e) {}
+      root.dataset.theme = next; store.set("theme", next);
+      burst(e.clientX, e.clientY, next === "dark" ? ["⭐", "🌙", "✨"] : ["☀️", "✨", "🌼"], 8);
+    });
+    $("#pet-toggle").addEventListener("click", (e) => {
+      pet = pet === "dog" ? "cat" : "dog"; store.set("pet", pet);
+      mountMascot(); playSound();
+      burst(e.clientX, e.clientY, pet === "dog" ? ["🐶", "🦴", "🐾"] : ["🐱", "🐟", "🐾"], 8);
+    });
+    $("#mascot").addEventListener("click", petMascot);
+    $("#sound-toggle").addEventListener("click", () => {
+      soundOn = !soundOn; store.set("sound", soundOn ? "1" : "0");
+      $("#sound-toggle").textContent = soundOn ? "🔊" : "🔇";
+      $("#sound-toggle").setAttribute("aria-pressed", String(soundOn));
+      if (soundOn) playSound();
+    });
+
+    // Easter egg: tap the logo 5 times
+    let logoTaps = 0, logoTimer;
+    $("#brand-link").addEventListener("click", () => {
+      logoTaps++; clearTimeout(logoTimer); logoTimer = setTimeout(() => (logoTaps = 0), 1200);
+      if (logoTaps >= 5) { logoTaps = 0; rainPaws(["🐾", "🐱", "🐶", "🦴", "🐟", "❤️"], 46); toast("🎉 " + (lang === "th" ? "ค้นพบความลับแล้ว!" : "You found the secret!")); }
     });
 
     // mobile menu
-    const nav = $("#site-nav");
-    const menuBtn = $("#menu-toggle");
-    const closeMenu = () => {
-      nav.classList.remove("is-open");
-      menuBtn.setAttribute("aria-expanded", "false");
-    };
-    menuBtn.addEventListener("click", () => {
-      const open = nav.classList.toggle("is-open");
-      menuBtn.setAttribute("aria-expanded", String(open));
-    });
+    const nav = $("#site-nav"), menuBtn = $("#menu-toggle");
+    const closeMenu = () => { nav.classList.remove("is-open"); menuBtn.setAttribute("aria-expanded", "false"); };
+    menuBtn.addEventListener("click", () => { const o = nav.classList.toggle("is-open"); menuBtn.setAttribute("aria-expanded", String(o)); });
     nav.addEventListener("click", (e) => e.target.closest("a") && closeMenu());
     document.addEventListener("keydown", (e) => e.key === "Escape" && closeMenu());
-    document.addEventListener("click", (e) => {
-      if (nav.classList.contains("is-open") && !nav.contains(e.target) && !menuBtn.contains(e.target)) closeMenu();
-    });
+    document.addEventListener("click", (e) => { if (nav.classList.contains("is-open") && !nav.contains(e.target) && !menuBtn.contains(e.target)) closeMenu(); });
 
-    // project filter
     $("#project-filters").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-filter]");
-      if (!b) return;
+      const b = e.target.closest("button[data-filter]"); if (!b) return;
       filter = b.dataset.filter;
       $$("#project-filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-      $$("#projects-grid .project").forEach((card) => {
-        const show = filter === "__all" || card.dataset.category === filter;
-        card.classList.toggle("is-hidden", !show);
-        if (show) card.classList.add("is-visible");
-      });
+      $$("#projects-grid .project").forEach((c) => { const show = filter === "__all" || c.dataset.category === filter; c.classList.toggle("is-hidden", !show); if (show) c.classList.add("is-visible"); });
     });
 
-    // copy email
-    $("#copy-email").addEventListener("click", async () => {
+    $("#copy-email").addEventListener("click", async (e) => {
       const email = P.contact?.email || "";
-      try {
-        await navigator.clipboard.writeText(email);
-      } catch (e) {
+      try { await navigator.clipboard.writeText(email); } catch (err) {
         const ta = Object.assign(document.createElement("textarea"), { value: email });
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        ta.remove();
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
       }
-      toast(ui("copied"));
+      toast(ui("copied")); burst(e.clientX, e.clientY, ["💌", "❤️", "✨"], 7);
     });
 
-    // header border on scroll
-    const header = $(".site-header");
-    const onScroll = () => header.classList.toggle("is-scrolled", scrollY > 8);
-    addEventListener("scroll", onScroll, { passive: true });
+    addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; if (!eyeRaf) eyeRaf = requestAnimationFrame(moveEyes); }, { passive: true });
+    addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
     onScroll();
-
-    // print: make sure everything is visible
     addEventListener("beforeprint", () => $$(".reveal").forEach((el) => el.classList.add("is-visible")));
   }
 
   /* ---------- init ---------- */
   $("#year").textContent = new Date().getFullYear();
+  buildDecor();
   renderAll();
+  mountMascot();
   setupEvents();
   setupScrollSpy();
+  setupPawTrail();
+  setupTilt();
 })();
