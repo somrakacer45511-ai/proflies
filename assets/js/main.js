@@ -32,7 +32,7 @@
   /* ---------- helpers ---------- */
   const esc = Sec.esc;
   const safeUrl = Sec.safeUrl;
-  const resolveImg = (src) => tempImageCache.get(src) || Sec.safeImgUrl(src);
+  const resolveImg = (src) => tempImageCache.get(src) || (Sec.resolveImgUrl ? Sec.resolveImgUrl(src) : Sec.safeImgUrl(src));
   const getMediaList = (item) => {
     const out = [];
     const add = (x) => {
@@ -993,7 +993,10 @@
   /* ---------- load live profile JSON ---------- */
   async function loadProfileFromStore(ignoreLocal = false) {
     try {
-      const localObj = !ignoreLocal && Sec.loadLocalProfile ? Sec.loadLocalProfile() : null;
+      if (Sec.initSiteStorage) await Sec.initSiteStorage();
+      const localObj = !ignoreLocal
+        ? (Sec.loadSiteProfile ? await Sec.loadSiteProfile() : (Sec.loadLocalProfile ? Sec.loadLocalProfile() : null))
+        : null;
       if (localObj) {
         P = localObj;
         window.PROFILE = P;

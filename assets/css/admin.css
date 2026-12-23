@@ -167,8 +167,14 @@
 .preset-btn { padding: 2px; border-radius: 8px; border: 2px solid var(--ol); background: var(--card); cursor: pointer; width: 42px; height: 42px; overflow: hidden; display: grid; place-items: center; transition: transform .18s var(--spring); }
 .preset-btn:hover { transform: scale(1.1); border-color: var(--a1); }
 .preset-btn img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; }
-.auth-local-box { margin-top: 1.15rem; padding-top: .95rem; border-top: 2px dashed var(--ol); display: grid; gap: .5rem; }
-.auth-local-box p { font-size: .84rem; color: var(--ink-2); margin: 0; }
+.auth-site-box { display: grid; gap: .6rem; padding: 1rem; border-radius: var(--r); background: var(--bg); border: var(--bw) solid var(--ol); margin-bottom: .95rem; }
+.auth-site-box p { font-size: .88rem; color: var(--ink-2); margin: 0; line-height: 1.5; }
+.auth-site-btn { width: 100%; justify-content: center; }
+.quota-pill { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .65rem; border-radius: 999px; background: var(--a2); color: var(--on-a); border: 1.5px solid var(--ol); font-size: .78rem; font-weight: 700; width: fit-content; }
+details.auth-advanced { margin-top: .75rem; padding-top: .75rem; border-top: 2px dashed var(--ol); }
+details.auth-advanced summary { cursor: pointer; font-size: .86rem; font-weight: 600; color: var(--ink-2); list-style: none; padding: .2rem 0; }
+details.auth-advanced summary:hover { color: var(--ink); }
+details.auth-advanced[open] summary { margin-bottom: .85rem; }
 .admin-banner.is-local { background: var(--a3); }
 
 /* Security Posture & Revision List */

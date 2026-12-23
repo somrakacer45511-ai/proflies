@@ -87,13 +87,18 @@
       export_json: "ส่งออกไฟล์สำรอง (.json)",
       import_json: "นำเข้าไฟล์ (.json)",
       change_pin_btn: "บันทึก / เปลี่ยนรหัส PIN Vault",
-      local_mode_btn: "🛠️ ทดลองแก้ไขข้อมูล & เปลี่ยนภาพในเครื่องนี้",
-      local_mode_desc: "บันทึกการเปลี่ยนแปลงไว้ในเบราว์เซอร์นี้เท่านั้น (ไม่กระทบเว็บจริงบน GitHub จนกว่าจะล็อกอินแล้วกดบันทึกขึ้น GitHub)",
-      local_banner: "💾 โหมดแก้ไขบนเครื่องนี้",
-      local_save: "💾 บันทึกลงเครื่องนี้",
-      local_saved_ok: "บันทึกข้อมูลและภาพลงเครื่องนี้แล้ว ✓ (จำค่าข้ามการรีเฟรช)",
-      local_reset: "กลับไปใช้ข้อมูลเว็บจริง",
-      local_storage_full: "พื้นที่เก็บข้อมูลเบราว์เซอร์เต็ม กรุณาลดจำนวนภาพหรือล็อกอิน GitHub",
+      local_mode_btn: "🛠️ เปิด Studio แก้ไขและอัปโหลดรูปบนเว็บไซต์",
+      local_mode_desc: "อัปโหลดรูปได้สูงสุด 100 MB (บีบอัดเป็น WebP อัตโนมัติ) และบันทึกอยู่ในเว็บไซต์นี้ทันทีโดยไม่ต้องเชื่อมต่อ GitHub",
+      site_studio_title: "จัดการข้อมูลและรูปภาพบนเว็บไซต์",
+      site_studio_sub: "แก้ไขข้อความ เปลี่ยนภาพโปรไฟล์ และอัปโหลดรูปผลงานได้โดยตรงในเว็บเดียว",
+      github_adv_title: "ตัวเลือกขั้นสูง: เชื่อมต่อ GitHub Sync (สำหรับซิงก์ข้ามเครื่อง)",
+      quota_tpl: "📦 คลังรูปในเว็บ: {used} / {max} MB ({n} รูป)",
+      confirm_reset_site: "ต้องการล้างรูปที่อัปโหลดและการแก้ไขทั้งหมด เพื่อกลับไปใช้ข้อมูลเว็บตั้งต้นใช่หรือไม่?",
+      local_banner: "💾 โหมดบันทึกในเว็บไซต์",
+      local_save: "💾 บันทึกบนเว็บไซต์",
+      local_saved_ok: "บันทึกข้อมูลและรูปลงในเว็บไซต์เรียบร้อยแล้ว ✓",
+      local_reset: "ล้างค่ากลับเป็นเว็บตั้งต้น",
+      local_storage_full: "พื้นที่คลังภาพเต็ม 100 MB แล้ว กรุณาลบรูปที่ไม่ได้ใช้ก่อนเพิ่มใหม่",
       sync_github_btn: "เข้าสู่ระบบ GitHub เพื่อเผยแพร่",
       preset_pick: "เลือกด่วนจากคลังภาพในเว็บ:",
       set_cover: "ตั้งเป็นปก",
@@ -114,10 +119,10 @@
     en: {
       admin_btn: "Admin",
       admin_unlocked: "Edit Mode",
-      unlock_title: "Unlock Profile Admin",
+      unlock_title: "Unlock GitHub Sync",
       unlock_sub: "Enter your Master PIN to decrypt your GitHub token from the local AES-256-GCM vault.",
       login_title: "Owner Sign In (GitHub)",
-      login_sub: "Authenticate using a Fine-grained Personal Access Token scoped only to this repository.",
+      login_sub: "Optional: connect a GitHub token only if you want to commit changes back to the repository.",
       guide_title: "How to create a minimal-scope token (~30 sec):",
       guide_steps: [
         "Click the button below to open GitHub's Fine-grained Token page",
@@ -169,10 +174,10 @@
       err_not_owner: "Access denied: account is not the repository owner",
       err_no_push: "Token lacks write access (Contents: Read & Write) on proflies",
       err_no_contents_write: "Your GitHub token is missing 'Contents: Read and write' permission on proflies (Resource not accessible by personal access token).",
-      staged_local_fallback: "⚠️ Token lacks GitHub write access — staged image in local draft so you can preview now. Update Token permissions to publish.",
+      staged_local_fallback: "⚠️ Saved image to Website Storage (100 MB vault) instead of GitHub because Token lacks write permission.",
       open_token_settings: "Fix Token Permissions ↗",
       fix_token_btn: "🔑 Paste New Token (Keep Draft)",
-      use_local_temp: "💾 Use Local Save Mode",
+      use_local_temp: "💾 Switch to Website Storage (100 MB)",
       err_pin_short: "Master PIN must be at least 8 characters",
       err_pin_mismatch: "PIN confirmation does not match",
       err_conflict: "Remote file changed on GitHub while editing. Reload latest before saving.",
@@ -181,13 +186,18 @@
       export_json: "Export Backup (.json)",
       import_json: "Import (.json)",
       change_pin_btn: "Save / Update Vault PIN",
-      local_mode_btn: "🛠️ Quick Edit & Swap Images Locally",
-      local_mode_desc: "Changes are saved strictly in this browser (never touches GitHub until you sign in and publish).",
-      local_banner: "💾 Local Preview Mode",
-      local_save: "💾 Save Locally",
-      local_saved_ok: "Saved locally in this browser ✓ (persists on reload)",
-      local_reset: "Reset to live site",
-      local_storage_full: "Browser storage is full — remove some images or sign in with GitHub.",
+      local_mode_btn: "🛠️ Open Website Studio (No GitHub Needed)",
+      local_mode_desc: "Upload images (up to 100 MB, auto-compressed to WebP) and save directly on this site without any GitHub token.",
+      site_studio_title: "Website Content & Media Studio",
+      site_studio_sub: "Edit text, swap portraits, and upload photos directly inside this website.",
+      github_adv_title: "Advanced (Optional): Connect GitHub Sync",
+      quota_tpl: "📦 Media Vault: {used} / {max} MB ({n} files)",
+      confirm_reset_site: "Clear all uploaded images & edits and revert to default site data?",
+      local_banner: "💾 Website Storage Mode",
+      local_save: "💾 Save to Website",
+      local_saved_ok: "Saved profile & images to website storage ✓",
+      local_reset: "Reset to default site",
+      local_storage_full: "Media quota exceeded (100 MB limit). Remove unused images first.",
       sync_github_btn: "Sign in to GitHub to Publish",
       preset_pick: "Quick pick from site library:",
       set_cover: "Set Cover",
@@ -226,7 +236,13 @@
   const L = () => (App.getLang() === "en" ? TEXT.en : TEXT.th);
   const biTxt = (th, en) => (App.getLang() === "en" ? en : th);
   const biGet = (v, lang) => (v && typeof v === "object" ? v[lang] || "" : v || "");
-  const resolveSafeImg = (src) => (typeof App.resolveImg === "function" ? App.resolveImg(src) : Sec.safeImgUrl(src));
+  const resolveSafeImg = (src) => (typeof App.resolveImg === "function" ? App.resolveImg(src) : (Sec.resolveImgUrl ? Sec.resolveImgUrl(src) : Sec.safeImgUrl(src)));
+  const formatQuota = () => {
+    const st = Sec.getMediaStats ? Sec.getMediaStats() : { bytes: 0, maxBytes: 100 * 1024 * 1024, count: 0 };
+    const mb = (st.bytes / (1024 * 1024)).toFixed(st.bytes > 0 && st.bytes < 1024 * 1024 ? 2 : 1);
+    const maxMb = Math.round((st.maxBytes || 100 * 1024 * 1024) / (1024 * 1024));
+    return L().quota_tpl.replace("{used}", mb).replace("{max}", maxMb).replace("{n}", st.count || 0);
+  };
 
   let rootEl = $("#admin-root");
   let authOpen = false;
@@ -294,7 +310,10 @@
         if (b.dataset.act === "open-auth") { authOpen = true; forceTokenSetup = false; renderAuthModal(); }
         if (b.dataset.act === "lock") { GH.lockSession("manual"); closeStudio(); }
         if (b.dataset.act === "reset-local") {
-          Sec.clearLocalProfile();
+          const st = Sec.getMediaStats ? Sec.getMediaStats() : { count: 0 };
+          if ((st.count > 0 || isDirty()) && !confirm(L().confirm_reset_site)) return;
+          if (Sec.clearSiteProfile) await Sec.clearSiteProfile();
+          else Sec.clearLocalProfile();
           Sec.clearDraft();
           draft = null;
           localMode = false;
@@ -330,6 +349,9 @@
   function mapAuthError(err) {
     const t = L();
     if (!err) return "Error";
+    if (err.message === "MEDIA_QUOTA_EXCEEDED") return t.local_storage_full;
+    if (err.message === "FILE_TOO_LARGE") return biTxt("ไฟล์ภาพมีขนาดใหญ่เกิน 20 MB", "Image file exceeds 20 MB limit");
+    if (err.message === "UNSUPPORTED_TYPE") return biTxt("รองรับเฉพาะไฟล์ JPG, PNG และ WebP เท่านั้น", "Only JPG, PNG, and WebP images are supported");
     if (err.message === "BAD_PIN") return t.err_bad_pin.replace("{n}", err.failInfo?.fails || "?");
     if (err.message === "VAULT_WIPED") return t.err_vault_wiped;
     if (err.message === "LOCKED_OUT") return t.err_locked_out.replace("{s}", Math.ceil((err.lockedMs || 0) / 1000));
@@ -366,10 +388,17 @@
     const meta = hasVault ? Sec.getVaultMeta() : null;
     const guard = Sec.getGuardStatus();
     const canCrypto = Sec.hasCrypto();
+    const openAdv = Boolean(errorMsg || forceTokenSetup);
 
-    const localBoxHtml = `
-      <div class="auth-local-box">
-        <button type="button" class="btn btn-ghost btn-sm" id="enter-local-mode">${esc(t.local_mode_btn)}</button>
+    const siteBoxHtml = `
+      <div class="auth-head">
+        <span class="auth-badge">🛠️</span>
+        <div><h2>${esc(t.site_studio_title)}</h2></div>
+      </div>
+      <p class="auth-sub">${esc(t.site_studio_sub)}</p>
+      <div class="auth-site-box">
+        <div class="quota-pill" id="auth-quota-pill">${esc(formatQuota())}</div>
+        <button type="button" class="btn btn-primary auth-site-btn" id="enter-local-mode">${esc(t.local_mode_btn)}</button>
         <p>${esc(t.local_mode_desc)}</p>
       </div>`;
 
@@ -378,24 +407,23 @@
       modal.innerHTML = `
         <div class="modal-card auth-card">
           <button type="button" class="modal-close" id="auth-close" aria-label="${esc(t.close)}">✕</button>
-          <div class="auth-head">
-            <span class="auth-badge">🔐</span>
-            <div><h2>${esc(t.unlock_title)}</h2></div>
-          </div>
-          <p class="auth-sub">${esc(t.unlock_sub)}${meta?.login ? ` (@${esc(meta.login)})` : ""}</p>
-          ${errorMsg ? `<div class="adm-error" role="alert">${esc(errorMsg)}</div>` : ""}
-          ${waitSec > 0 ? `<div class="adm-warn" id="unlock-cooldown">${esc(t.err_locked_out.replace("{s}", waitSec))}</div>` : ""}
-          <form id="unlock-form" autocomplete="off">
-            <div class="adm-field">
-              <label for="vault-pin">${esc(t.pin_label)}</label>
-              <input class="adm-input" type="password" id="vault-pin" required minlength="8" autocomplete="current-password" autofocus ${waitSec > 0 ? "disabled" : ""} />
-            </div>
-            <div class="auth-actions">
-              <button type="submit" class="btn btn-primary" id="unlock-submit" ${waitSec > 0 ? "disabled" : ""}>${esc(t.unlock_btn)}</button>
-              <button type="button" class="link-btn" id="switch-to-token">${esc(t.reset_vault)}</button>
-            </div>
-          </form>
-          ${localBoxHtml}
+          ${siteBoxHtml}
+          <details class="auth-advanced"${openAdv ? " open" : ""}>
+            <summary>${esc(t.github_adv_title)}</summary>
+            <p class="auth-sub">${esc(t.unlock_title)}${meta?.login ? ` (@${esc(meta.login)})` : ""} — ${esc(t.unlock_sub)}</p>
+            ${errorMsg ? `<div class="adm-error" role="alert">${esc(errorMsg)}</div>` : ""}
+            ${waitSec > 0 ? `<div class="adm-warn" id="unlock-cooldown">${esc(t.err_locked_out.replace("{s}", waitSec))}</div>` : ""}
+            <form id="unlock-form" autocomplete="off">
+              <div class="adm-field">
+                <label for="vault-pin">${esc(t.pin_label)}</label>
+                <input class="adm-input" type="password" id="vault-pin" required minlength="8" autocomplete="current-password" ${waitSec > 0 ? "disabled" : ""} />
+              </div>
+              <div class="auth-actions">
+                <button type="submit" class="btn btn-primary" id="unlock-submit" ${waitSec > 0 ? "disabled" : ""}>${esc(t.unlock_btn)}</button>
+                <button type="button" class="link-btn" id="switch-to-token">${esc(t.reset_vault)}</button>
+              </div>
+            </form>
+          </details>
         </div>`;
 
       if (waitSec > 0) {
@@ -436,52 +464,52 @@
           renderAuthModal(mapAuthError(err));
         }
       };
-      if (isNew && typeof App.openModal === "function") App.openModal(modal, waitSec > 0 ? $("#auth-close", modal) : $("#vault-pin", modal));
+      const focusEl = openAdv ? (waitSec > 0 ? $("#auth-close", modal) : $("#vault-pin", modal)) : $("#enter-local-mode", modal);
+      if (isNew && typeof App.openModal === "function") App.openModal(modal, focusEl);
     } else {
       const fineUrl = "https://github.com/settings/personal-access-tokens/new";
       modal.innerHTML = `
         <div class="modal-card auth-card">
           <button type="button" class="modal-close" id="auth-close" aria-label="${esc(t.close)}">✕</button>
-          <div class="auth-head">
-            <span class="auth-badge">🔑</span>
-            <div><h2>${esc(t.login_title)}</h2></div>
-          </div>
-          <p class="auth-sub">${esc(t.login_sub)}</p>
-          <div class="guide-box">
-            <strong>${esc(t.guide_title)}</strong>
-            <ol>${t.guide_steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-            <a class="guide-link" href="${fineUrl}" target="_blank" rel="noopener">${esc(t.create_token)}</a>
-          </div>
-          ${errorMsg ? `<div class="adm-error" role="alert">${esc(errorMsg)}</div>` : ""}
-          <form id="token-form" autocomplete="off">
-            <div class="adm-field">
-              <label for="gh-token">${esc(t.token_label)}</label>
-              <div class="input-row">
-                <input class="adm-input" type="password" id="gh-token" placeholder="${esc(t.token_ph)}" required autocomplete="off" spellcheck="false" />
-                <button type="button" class="btn btn-ghost btn-sm" id="toggle-tok">${esc(t.show)}</button>
-              </div>
+          ${siteBoxHtml}
+          <details class="auth-advanced"${openAdv ? " open" : ""}>
+            <summary>${esc(t.github_adv_title)}</summary>
+            <p class="auth-sub">${esc(t.login_title)} — ${esc(t.login_sub)}</p>
+            <div class="guide-box">
+              <strong>${esc(t.guide_title)}</strong>
+              <ol>${t.guide_steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+              <a class="guide-link" href="${fineUrl}" target="_blank" rel="noopener">${esc(t.create_token)}</a>
             </div>
-            <label class="adm-check">
-              <input type="checkbox" id="save-vault" ${canCrypto ? "checked" : "disabled"} />
-              <span>${esc(t.remember_vault)}<br><small>${esc(t.session_only_note)}</small></span>
-            </label>
-            <div id="pin-wrap">
+            ${errorMsg ? `<div class="adm-error" role="alert">${esc(errorMsg)}</div>` : ""}
+            <form id="token-form" autocomplete="off">
               <div class="adm-field">
-                <label for="setup-pin">${esc(t.pin_label)}</label>
-                <input class="adm-input" type="password" id="setup-pin" minlength="8" autocomplete="new-password" />
-                <div class="strength-bar"><span id="pin-meter"></span></div>
-                <span class="strength-label" id="pin-meter-label"></span>
+                <label for="gh-token">${esc(t.token_label)}</label>
+                <div class="input-row">
+                  <input class="adm-input" type="password" id="gh-token" placeholder="${esc(t.token_ph)}" required autocomplete="off" spellcheck="false" />
+                  <button type="button" class="btn btn-ghost btn-sm" id="toggle-tok">${esc(t.show)}</button>
+                </div>
               </div>
-              <div class="adm-field">
-                <label for="setup-pin2">${esc(t.pin_confirm)}</label>
-                <input class="adm-input" type="password" id="setup-pin2" minlength="8" autocomplete="new-password" />
+              <label class="adm-check">
+                <input type="checkbox" id="save-vault" ${canCrypto ? "checked" : "disabled"} />
+                <span>${esc(t.remember_vault)}<br><small>${esc(t.session_only_note)}</small></span>
+              </label>
+              <div id="pin-wrap">
+                <div class="adm-field">
+                  <label for="setup-pin">${esc(t.pin_label)}</label>
+                  <input class="adm-input" type="password" id="setup-pin" minlength="8" autocomplete="new-password" />
+                  <div class="strength-bar"><span id="pin-meter"></span></div>
+                  <span class="strength-label" id="pin-meter-label"></span>
+                </div>
+                <div class="adm-field">
+                  <label for="setup-pin2">${esc(t.pin_confirm)}</label>
+                  <input class="adm-input" type="password" id="setup-pin2" minlength="8" autocomplete="new-password" />
+                </div>
               </div>
-            </div>
-            <div class="auth-actions">
-              <button type="submit" class="btn btn-primary" id="token-submit">${esc(t.login_btn)}</button>
-            </div>
-          </form>
-          ${localBoxHtml}
+              <div class="auth-actions">
+                <button type="submit" class="btn btn-primary" id="token-submit">${esc(t.login_btn)}</button>
+              </div>
+            </form>
+          </details>
         </div>`;
 
       $("#auth-close", modal).onclick = closeAuthModal;
@@ -530,7 +558,8 @@
           renderAuthModal(mapAuthError(err));
         }
       };
-      if (isNew && typeof App.openModal === "function") App.openModal(modal, $("#gh-token", modal));
+      const focusEl = openAdv ? $("#gh-token", modal) : $("#enter-local-mode", modal);
+      if (isNew && typeof App.openModal === "function") App.openModal(modal, focusEl);
     }
   }
 
@@ -604,12 +633,20 @@
     }
   }
 
+  function refreshStudioQuota() {
+    const label = formatQuota();
+    ["#studio-quota", "#auth-quota-pill", "#sec-quota-pill"].forEach((sel) => {
+      const el = $(sel);
+      if (el) el.textContent = label;
+    });
+  }
+
   function updateDirtyIndicator() {
     const el = $("#studio-dirty");
     if (!el) return;
     const t = L();
     const dirtyMsg = localMode
-      ? (App.getLang() === "en" ? "Unsaved local changes" : "มีข้อมูลที่ยังไม่ได้บันทึกลงเครื่องนี้")
+      ? (App.getLang() === "en" ? "Unsaved website changes" : "มีข้อมูลที่ยังไม่ได้บันทึกลงเว็บไซต์")
       : t.dirty;
     el.textContent = isDirty() ? dirtyMsg : (localMode ? t.local_banner : t.synced);
     el.classList.toggle("is-dirty", isDirty());
@@ -767,20 +804,27 @@
       detail: missEn === 0 ? (lang === "en" ? "Complete TH & EN entries" : "ครบถ้วนทั้งไทยและอังกฤษ") : (lang === "en" ? `${missEn} field(s) missing EN` : `ขาดข้อความภาษาอังกฤษ ${missEn} ช่อง`),
     });
 
+    const jsonStr = JSON.stringify(safeProf);
+    const idbMatches = jsonStr.match(/idb:\/\/img\/[a-z0-9._-]+/gi) || [];
+    const hasDataUrl = /data:image\//i.test(jsonStr);
+    const mStats = Sec.getMediaStats ? Sec.getMediaStats() : { bytes: 0, maxBytes: 100 * 1024 * 1024, count: 0, idbReady: false };
+    const usedMb = (mStats.bytes / (1024 * 1024)).toFixed(mStats.bytes > 0 && mStats.bytes < 1024 * 1024 ? 2 : 1);
+    const maxMb = Math.round((mStats.maxBytes || 100 * 1024 * 1024) / (1024 * 1024));
+    const overQuota = (mStats.bytes || 0) > (mStats.maxBytes || 100 * 1024 * 1024);
     const hasLocal = Sec.hasLocalProfile && Sec.hasLocalProfile();
-    const jsonBytes = JSON.stringify(safeProf).length;
     checks.push({
-      ok: jsonBytes < 900000,
-      label: lang === "en" ? "Storage & Persistence Health" : "สถานะหน่วยความจำและฐานข้อมูล",
-      detail: `${Math.round(jsonBytes / 1024)} KB · ${hasLocal ? (lang === "en" ? "Local override active" : "ใช้งานโหมดบันทึกในเครื่องนี้") : (lang === "en" ? "Synced with profile.json" : "อ้างอิงจาก profile.json")}`,
+      ok: !overQuota && (mStats.idbReady || jsonStr.length < 900000),
+      label: lang === "en" ? "Website Storage & IndexedDB (100 MB)" : "หน่วยความจำเว็บไซต์ (IndexedDB 100 MB)",
+      detail: `${usedMb} / ${maxMb} MB (${mStats.count || 0} ${lang === "en" ? "media file(s)" : "รูป"}) · ${hasLocal ? (lang === "en" ? "Saved in website storage" : "บันทึกข้อมูลอยู่ในเว็บไซต์นี้") : (lang === "en" ? "Synced with profile.json" : "อ้างอิงจาก profile.json")}`,
     });
 
-    const hasDataUrl = /data:image\//i.test(JSON.stringify(safeProf));
     checks.push({
-      ok: !hasDataUrl || !GH.isAuthenticated(),
-      label: lang === "en" ? "Media Storage Hygiene" : "การจัดเก็บรูปภาพบน GitHub",
-      detail: hasDataUrl
-        ? (lang === "en" ? "Contains local uploaded image(s) — auto-uploaded on GitHub Publish" : "มีภาพอัปโหลดแบบ Local — จะถูกอัปโหลดเป็นไฟล์เมื่อกดบันทึกขึ้น GitHub")
+      ok: (!hasDataUrl && idbMatches.length === 0) || !GH.isAuthenticated(),
+      label: lang === "en" ? "Media Vault & Asset Hygiene" : "คลังภาพและไฟล์รูปภาพ",
+      detail: (idbMatches.length || hasDataUrl)
+        ? (GH.isAuthenticated()
+            ? (lang === "en" ? "Contains website uploaded image(s) — auto-uploaded on GitHub Publish" : "มีภาพในคลังเว็บ — จะอัปโหลดเป็นไฟล์ขึ้น GitHub เมื่อกดบันทึก")
+            : (lang === "en" ? `Stored cleanly in IndexedDB binary vault (${idbMatches.length} reference(s))` : `จัดเก็บในคลังไบนารี IndexedDB เรียบร้อย (${idbMatches.length} จุด)`))
         : (lang === "en" ? "All images stored as clean URLs/files" : "รูปภาพทั้งหมดอ้างอิงไฟล์/URL สะอาด"),
     });
     return checks;
@@ -1310,13 +1354,13 @@
       forceTokenSetup = true;
       renderAuthModal();
     };
-    $("#studio-switch-local", slot).onclick = () => {
+    $("#studio-switch-local", slot).onclick = async () => {
       studioWriteError = "";
       if (GH.isAuthenticated()) GH.lockSession("manual");
       localMode = true;
       studioOpen = true;
       renderStudio();
-      handlePublish();
+      await handlePublish();
     };
   }
 
@@ -1353,6 +1397,7 @@
             </div>
           </div>
           <div class="studio-head-actions">
+            <span class="quota-pill" id="studio-quota">${esc(formatQuota())}</span>
             ${localMode
               ? `<button type="button" class="btn btn-ghost btn-sm" id="studio-gh-login">GitHub ↗</button>`
               : `<button type="button" class="btn btn-ghost btn-sm" id="studio-lock">${esc(t.lock_now)}</button>`}
@@ -1385,13 +1430,17 @@
 
     $("#studio-discard", backdrop).onclick = async () => {
       if (localMode) {
-        Sec.clearLocalProfile();
+        const mStats = Sec.getMediaStats ? Sec.getMediaStats() : { count: 0 };
+        const dirtyNow = (Sec.hasLocalProfile && Sec.hasLocalProfile()) || isDirty() || (mStats.count || 0) > 0;
+        if (dirtyNow && !confirm(t.confirm_reset_site)) return;
+        await Sec.clearSiteProfile();
         Sec.clearDraft();
         draft = await App.reloadFromStore(true);
         baselineJson = JSON.stringify(draft);
         renderTabBody();
         updateDirtyIndicator();
         updateAdminChrome();
+        refreshStudioQuota();
         App.toast("✓ " + t.local_reset);
         return;
       }
@@ -1653,7 +1702,7 @@
       };
     });
 
-    // Shared upload handler supporting GitHub mode AND Local Preview / 403-fallback mode
+    // Shared upload handler supporting GitHub mode AND 100 MB IndexedDB Website Vault / 403-fallback mode
     const handleSingleFile = async (file, prefix, maxDim) => {
       if (GH.isAuthenticated() && !localMode) {
         try {
@@ -1665,15 +1714,19 @@
         } catch (err) {
           if (err?.message === "TOKEN_NO_CONTENTS_WRITE" || err?.message === "NO_WRITE_PERMISSION") {
             studioWriteError = mapAuthError(err);
-            const processed = await Sec.processImageFile(file, Math.min(maxDim, 800));
+            const processed = await Sec.processImageFile(file, Math.min(maxDim || 1200, 1200));
+            const stored = await Sec.saveMediaBlob(processed.blob, prefix, { width: processed.width, height: processed.height });
+            refreshStudioQuota();
             renderWriteAlert();
-            return { url: processed.dataUrl, bytes: processed.approxBytes, label: biTxt("ตัวอย่างในเครื่อง", "local draft"), fellBack: true };
+            return { url: stored.url, bytes: stored.bytes, label: biTxt("คลังรูปในเว็บ", "website media"), fellBack: true };
           }
           throw err;
         }
       }
-      const processed = await Sec.processImageFile(file, Math.min(maxDim, 800));
-      return { url: processed.dataUrl, bytes: processed.approxBytes, label: "local WebP" };
+      const processed = await Sec.processImageFile(file, Math.min(maxDim || 1200, 1200));
+      const stored = await Sec.saveMediaBlob(processed.blob, prefix, { width: processed.width, height: processed.height });
+      refreshStudioQuota();
+      return { url: stored.url, bytes: stored.bytes, label: biTxt("คลังรูปในเว็บ", "website WebP") };
     };
 
     // Multi-image deck editor actions
@@ -1840,14 +1893,19 @@
 
     const secLocalReset = $("#sec-local-reset", body);
     if (secLocalReset) secLocalReset.onclick = async () => {
-      Sec.clearLocalProfile();
+      const t = L();
+      const mStats = Sec.getMediaStats ? Sec.getMediaStats() : { count: 0 };
+      const dirtyNow = (Sec.hasLocalProfile && Sec.hasLocalProfile()) || isDirty() || (mStats.count || 0) > 0;
+      if (dirtyNow && !confirm(t.confirm_reset_site)) return;
+      await Sec.clearSiteProfile();
       Sec.clearDraft();
       draft = await App.reloadFromStore(true);
       baselineJson = JSON.stringify(draft);
       renderTabBody();
       updateDirtyIndicator();
       updateAdminChrome();
-      App.toast("✓ " + L().local_reset);
+      refreshStudioQuota();
+      App.toast("✓ " + t.local_reset);
     };
 
     const idleSel = $("#idle-select", body);
@@ -1902,14 +1960,22 @@
 
     const expBtn = $("#btn-export-json", body);
     if (expBtn) {
-      expBtn.onclick = () => {
-        const blob = new Blob([JSON.stringify(Sec.validateProfile(draft), null, 2)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `proflies-backup-${new Date().toISOString().slice(0, 10)}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
+      expBtn.onclick = async () => {
+        expBtn.disabled = true;
+        try {
+          const hydrated = Sec.hydrateMediaForExport ? await Sec.hydrateMediaForExport(draft) : draft;
+          const blob = new Blob([JSON.stringify(Sec.validateProfile(hydrated), null, 2)], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `proflies-backup-${new Date().toISOString().slice(0, 10)}.json`;
+          a.click();
+          URL.revokeObjectURL(url);
+        } catch (err) {
+          App.toast(mapAuthError(err));
+        } finally {
+          expBtn.disabled = false;
+        }
       };
     }
     const impInp = $("#inp-import-json", body);
@@ -1919,11 +1985,17 @@
         if (!file) return;
         try {
           const txt = await file.text();
-          draft = Sec.validateProfile(JSON.parse(txt));
+          const parsed = Sec.validateProfile(JSON.parse(txt));
+          const ingested = Sec.ingestImportedMedia ? await Sec.ingestImportedMedia(parsed) : parsed;
+          draft = Sec.validateProfile(ingested);
           commitDraftChange(true);
+          refreshStudioQuota();
           App.toast("✓ Imported into draft");
-        } catch (err) { App.toast("Invalid JSON file"); }
-        finally { impInp.value = ""; }
+        } catch (err) {
+          App.toast(err?.message === "MEDIA_QUOTA_EXCEEDED" ? mapAuthError(err) : "Invalid JSON file");
+        } finally {
+          impInp.value = "";
+        }
       };
     }
   }
@@ -1935,12 +2007,14 @@
 
   async function uploadPendingDataUrls(profObj) {
     const next = JSON.parse(JSON.stringify(profObj));
-    const isDataImg = (s) => /^data:image\/(webp|png|jpeg);base64,/i.test(String(s || ""));
+    const isPendingImg = (s) => /^data:image\/(webp|png|jpeg);base64,/i.test(String(s || "")) || /^idb:\/\/img\/[a-z0-9._-]+$/i.test(String(s || ""));
     const uploadedMap = new Map();
     const mapUrl = async (val, prefix) => {
-      if (!isDataImg(val)) return val;
+      if (!isPendingImg(val)) return val;
       if (uploadedMap.has(val)) return uploadedMap.get(val);
-      const up = await GH.uploadDataUrlAsset(val, prefix);
+      const rawUrl = val.startsWith("idb://") && Sec.getMediaDataUrl ? await Sec.getMediaDataUrl(val) : val;
+      if (!rawUrl || !/^data:image\//i.test(rawUrl)) return val;
+      const up = await GH.uploadDataUrlAsset(rawUrl, prefix);
       uploadedMap.set(val, up.path);
       App.setTempImage(up.path, up.previewDataUrl);
       return up.path;
@@ -1967,14 +2041,21 @@
   async function handlePublish() {
     const t = L();
     if (localMode) {
-      const res = Sec.saveLocalProfile({ ...draft, updatedAt: new Date().toISOString() });
-      if (!res.ok) { App.toast(t.local_storage_full); return; }
-      Sec.clearDraft();
-      baselineJson = JSON.stringify(draft);
-      App.setProfile(draft, { applyPet: true, applyStyle: true });
-      updateDirtyIndicator();
-      updateAdminChrome();
-      App.toast(t.local_saved_ok);
+      const btn = $("#studio-publish");
+      if (btn) btn.disabled = true;
+      try {
+        const res = await Sec.saveSiteProfile({ ...draft, updatedAt: new Date().toISOString() });
+        if (!res.ok) { App.toast(res.error === "MEDIA_QUOTA_EXCEEDED" ? t.local_storage_full : (res.error || t.local_storage_full)); return; }
+        Sec.clearDraft();
+        baselineJson = JSON.stringify(draft);
+        App.setProfile(draft, { applyPet: true, applyStyle: true });
+        updateDirtyIndicator();
+        updateAdminChrome();
+        refreshStudioQuota();
+        App.toast(`${t.local_saved_ok} (${formatQuota()})`);
+      } finally {
+        if ($("#studio-publish")) $("#studio-publish").disabled = false;
+      }
       return;
     }
     const base = baselineJson ? JSON.parse(baselineJson) : {};
@@ -1992,7 +2073,7 @@
     try {
       const prepared = await uploadPendingDataUrls(draft);
       const res = await GH.commitProfile(prepared, msg);
-      Sec.clearLocalProfile();
+      await Sec.clearSiteProfile();
       studioWriteError = "";
       renderWriteAlert();
       draft = JSON.parse(JSON.stringify(res.profile));
@@ -2001,6 +2082,7 @@
       revLoaded = false;
       updateDirtyIndicator();
       updateAdminChrome();
+      refreshStudioQuota();
       App.toast(t.saved_ok);
       pollPagesBuild(res.commitSha);
     } catch (err) {

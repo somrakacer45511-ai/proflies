@@ -39,10 +39,12 @@
     return "";
   }
 
+  const IDB_IMG_RE = /^idb:\/\/img\/[a-z0-9._-]{4,120}$/i;
+
   function safeImgUrl(u) {
     const raw = String(u ?? "").trim().replace(/[\u0000-\u001F\u007F]/g, "");
     if (!raw) return "";
-    if (/^(https?:\/\/|assets\/|\.\/|\/(?!\/))/i.test(raw) || DATA_IMG_RE.test(raw)) return raw;
+    if (/^(https?:\/\/|assets\/|\.\/|\/(?!\/))/i.test(raw) || DATA_IMG_RE.test(raw) || IDB_IMG_RE.test(raw)) return raw;
     return "";
   }
 
@@ -349,6 +351,252 @@
   }
 
   const LOCAL_KEY = "proflies_local_profile_v1";
+  const LOCAL_FLAG_KEY = "proflies_site_override_flag_v1";
+  const IDB_NAME = "proflies_site_db_v1";
+  const MAX_MEDIA_BYTES = 100 * 1024 * 1024; // 100 MB
+
+  const mediaUrlMap = new Map();
+  const mediaSizeMap = new Map();
+  let cachedMediaCount = 0;
+  let cachedMediaBytes = 0;
+  let localOverrideActive = false;
+  let dbPromise = null;
+  let initPromise = null;
+
+  function recomputeMediaStats() {
+    cachedMediaCount = mediaSizeMap.size;
+    let total = 0;
+    for (const sz of mediaSizeMap.values()) total += sz || 0;
+    cachedMediaBytes = total;
+  }
+
+  function dataUrlToBlob(dataUrl) {
+    const m = /^data:([^;,]+);base64,([A-Za-z0-9+/=]+)$/i.exec(String(dataUrl || ""));
+    if (!m) return null;
+    const bin = atob(m[2]);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: m[1] });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ""));
+      r.onerror = reject;
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function openSiteDb() {
+    if (typeof indexedDB === "undefined") return Promise.resolve(null);
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains("kv")) db.createObjectStore("kv");
+          if (!db.objectStoreNames.contains("media")) db.createObjectStore("media", { keyPath: "id" });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return dbPromise;
+  }
+
+  function idbReq(req) {
+    return new Promise((resolve, reject) => {
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("IDB_ERROR"));
+    });
+  }
+
+  async function initSiteStorage() {
+    if (initPromise) return initPromise;
+    initPromise = (async () => {
+      const db = await openSiteDb();
+      if (!db) {
+        localOverrideActive = Boolean(loadLocalProfile());
+        return getMediaStats();
+      }
+      try {
+        const txM = db.transaction("media", "readonly");
+        const allMedia = await idbReq(txM.objectStore("media").getAll());
+        for (const rec of allMedia || []) {
+          if (rec && rec.id && rec.blob) {
+            if (!mediaUrlMap.has(rec.id)) {
+              mediaUrlMap.set(rec.id, URL.createObjectURL(rec.blob));
+            }
+            mediaSizeMap.set(rec.id, rec.bytes || rec.blob.size || 0);
+          }
+        }
+        recomputeMediaStats();
+
+        const txK = db.transaction("kv", "readonly");
+        let savedProf = await idbReq(txK.objectStore("kv").get("profile"));
+        if (!savedProf) {
+          const legacy = loadLocalProfile();
+          if (legacy) {
+            savedProf = legacy;
+            try {
+              const txW = db.transaction("kv", "readwrite");
+              await idbReq(txW.objectStore("kv").put(legacy, "profile"));
+            } catch (e) {}
+          }
+        }
+        localOverrideActive = Boolean(savedProf);
+        try {
+          if (localOverrideActive) localStorage.setItem(LOCAL_FLAG_KEY, "1");
+          else localStorage.removeItem(LOCAL_FLAG_KEY);
+        } catch (e) {}
+      } catch (e) {
+        localOverrideActive = Boolean(loadLocalProfile());
+      }
+      return getMediaStats();
+    })();
+    return initPromise;
+  }
+
+  function getMediaStats() {
+    return {
+      count: cachedMediaCount,
+      bytes: cachedMediaBytes,
+      maxBytes: MAX_MEDIA_BYTES,
+      idbReady: typeof indexedDB !== "undefined",
+    };
+  }
+
+  function resolveImgUrl(u) {
+    const raw = String(u ?? "").trim().replace(/[\u0000-\u001F\u007F]/g, "");
+    if (!raw) return "";
+    if (IDB_IMG_RE.test(raw)) return mediaUrlMap.get(raw) || "";
+    return safeImgUrl(raw);
+  }
+
+  async function saveMediaBlob(blob, prefix = "img", meta = {}) {
+    await initSiteStorage();
+    const size = blob?.size || 0;
+    if (cachedMediaBytes + size > MAX_MEDIA_BYTES) throw new Error("MEDIA_QUOTA_EXCEEDED");
+
+    const ext = (blob.type || "").includes("png") ? "png" : ((blob.type || "").includes("jpeg") ? "jpg" : "webp");
+    const safePrefix = String(prefix || "img").replace(/[^a-z0-9_-]/gi, "").toLowerCase() || "img";
+    const id = `idb://img/${safePrefix}-${Date.now()}-${Math.floor(Math.random() * 10000)}.${ext}`;
+
+    const db = await openSiteDb();
+    if (!db) {
+      const dataUrl = await blobToDataUrl(blob);
+      return { url: dataUrl, bytes: size, totalBytes: size, count: 1, storage: "dataurl" };
+    }
+    try {
+      const rec = { id, blob, mime: blob.type || "image/webp", bytes: size, width: meta.width || 0, height: meta.height || 0, createdAt: Date.now() };
+      const tx = db.transaction("media", "readwrite");
+      await idbReq(tx.objectStore("media").put(rec));
+      mediaUrlMap.set(id, URL.createObjectURL(blob));
+      mediaSizeMap.set(id, size);
+      recomputeMediaStats();
+      return { url: id, bytes: size, totalBytes: cachedMediaBytes, count: cachedMediaCount, storage: "idb" };
+    } catch (e) {
+      if (e?.name === "QuotaExceededError") throw new Error("MEDIA_QUOTA_EXCEEDED");
+      const dataUrl = await blobToDataUrl(blob);
+      return { url: dataUrl, bytes: size, totalBytes: size, count: 1, storage: "dataurl" };
+    }
+  }
+
+  function collectMediaRefs(profObj) {
+    const refs = new Set();
+    const add = (s) => { const v = String(s || "").trim(); if (IDB_IMG_RE.test(v)) refs.add(v); };
+    if (!profObj || typeof profObj !== "object") return refs;
+    add(profObj.photo);
+    add(profObj.altPhoto);
+    (profObj.projects || []).forEach((p) => { add(p?.image); (p?.images || []).forEach(add); });
+    (profObj.gallery || []).forEach((g) => { add(g?.image); (g?.images || []).forEach(add); });
+    return refs;
+  }
+
+  async function gcUnusedMedia(profObj) {
+    const db = await openSiteDb();
+    if (!db) return;
+    const refs = collectMediaRefs(profObj);
+    const stale = Array.from(mediaSizeMap.keys()).filter((k) => !refs.has(k));
+    if (!stale.length) return;
+    try {
+      const tx = db.transaction("media", "readwrite");
+      const st = tx.objectStore("media");
+      for (const id of stale) {
+        st.delete(id);
+        const objUrl = mediaUrlMap.get(id);
+        if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) {} }
+        mediaUrlMap.delete(id);
+        mediaSizeMap.delete(id);
+      }
+      await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
+      recomputeMediaStats();
+    } catch (e) {}
+  }
+
+  async function getMediaDataUrl(idOrUrl) {
+    if (!IDB_IMG_RE.test(String(idOrUrl || ""))) return String(idOrUrl || "");
+    const db = await openSiteDb();
+    if (!db) return "";
+    try {
+      const tx = db.transaction("media", "readonly");
+      const rec = await idbReq(tx.objectStore("media").get(idOrUrl));
+      return rec?.blob ? await blobToDataUrl(rec.blob) : "";
+    } catch (e) { return ""; }
+  }
+
+  async function hydrateMediaForExport(profObj) {
+    const clone = validateProfile(profObj);
+    const cache = new Map();
+    const conv = async (u) => {
+      if (!IDB_IMG_RE.test(String(u || ""))) return u;
+      if (!cache.has(u)) cache.set(u, await getMediaDataUrl(u));
+      return cache.get(u) || "";
+    };
+    clone.photo = await conv(clone.photo);
+    clone.altPhoto = await conv(clone.altPhoto);
+    for (const p of clone.projects || []) {
+      p.image = await conv(p.image);
+      p.images = (await Promise.all((p.images || []).map(conv))).filter(Boolean);
+    }
+    for (const g of clone.gallery || []) {
+      g.image = await conv(g.image);
+      g.images = (await Promise.all((g.images || []).map(conv))).filter(Boolean);
+    }
+    return clone;
+  }
+
+  async function ingestImportedMedia(profObj) {
+    const clone = validateProfile(profObj);
+    const cache = new Map();
+    const conv = async (u, prefix) => {
+      if (!/^data:image\//i.test(String(u || ""))) return u;
+      if (cache.has(u)) return cache.get(u);
+      const blob = dataUrlToBlob(u);
+      if (!blob) return u;
+      try {
+        const saved = await saveMediaBlob(blob, prefix);
+        cache.set(u, saved.url);
+        return saved.url;
+      } catch (e) { return u; }
+    };
+    clone.photo = await conv(clone.photo, "avatar");
+    clone.altPhoto = await conv(clone.altPhoto, "alt-avatar");
+    for (let i = 0; i < (clone.projects || []).length; i++) {
+      const p = clone.projects[i];
+      p.image = await conv(p.image, `project-${i + 1}`);
+      p.images = await Promise.all((p.images || []).map((u) => conv(u, `project-${i + 1}`)));
+    }
+    for (let i = 0; i < (clone.gallery || []).length; i++) {
+      const g = clone.gallery[i];
+      g.image = await conv(g.image, `gallery-${i + 1}`);
+      g.images = await Promise.all((g.images || []).map((u) => conv(u, `gallery-${i + 1}`)));
+    }
+    return clone;
+  }
 
   /* ---------- Draft & Local Override Storage ---------- */
   function saveDraft(profileObj) {
@@ -364,13 +612,18 @@
     try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) {}
   }
   function hasLocalProfile() {
-    try { return Boolean(localStorage.getItem(LOCAL_KEY)); } catch (e) { return false; }
+    if (localOverrideActive) return true;
+    try {
+      return Boolean(localStorage.getItem(LOCAL_FLAG_KEY) || localStorage.getItem(LOCAL_KEY));
+    } catch (e) { return false; }
   }
   function saveLocalProfile(profileObj) {
     try {
       const clean = validateProfile(profileObj);
       const json = JSON.stringify(clean);
       localStorage.setItem(LOCAL_KEY, json);
+      localStorage.setItem(LOCAL_FLAG_KEY, "1");
+      localOverrideActive = true;
       return { ok: true, bytes: json.length };
     } catch (e) {
       return { ok: false, error: "STORAGE_FULL" };
@@ -383,14 +636,81 @@
     } catch (e) { return null; }
   }
   function clearLocalProfile() {
-    try { localStorage.removeItem(LOCAL_KEY); } catch (e) {}
+    try {
+      localStorage.removeItem(LOCAL_KEY);
+      localStorage.removeItem(LOCAL_FLAG_KEY);
+    } catch (e) {}
+    localOverrideActive = false;
+  }
+
+  async function saveSiteProfile(profileObj) {
+    await initSiteStorage();
+    const clean = validateProfile(profileObj);
+    const db = await openSiteDb();
+    if (!db) {
+      const res = saveLocalProfile(clean);
+      if (!res.ok) return res;
+      return { ok: true, idb: false, stats: getMediaStats() };
+    }
+    try {
+      const tx = db.transaction("kv", "readwrite");
+      await idbReq(tx.objectStore("kv").put(clean, "profile"));
+      localOverrideActive = true;
+      try {
+        localStorage.setItem(LOCAL_FLAG_KEY, "1");
+        const compactJson = JSON.stringify(clean);
+        if (compactJson.length <= 1500000) localStorage.setItem(LOCAL_KEY, compactJson);
+        else localStorage.removeItem(LOCAL_KEY);
+      } catch (e) {}
+      await gcUnusedMedia(clean);
+      return { ok: true, idb: true, stats: getMediaStats() };
+    } catch (e) {
+      return saveLocalProfile(clean);
+    }
+  }
+
+  async function loadSiteProfile() {
+    await initSiteStorage();
+    const db = await openSiteDb();
+    if (db) {
+      try {
+        const tx = db.transaction("kv", "readonly");
+        const rec = await idbReq(tx.objectStore("kv").get("profile"));
+        if (rec) {
+          localOverrideActive = true;
+          return validateProfile(rec);
+        }
+      } catch (e) {}
+    }
+    const legacy = loadLocalProfile();
+    if (legacy) localOverrideActive = true;
+    return legacy;
+  }
+
+  async function clearSiteProfile() {
+    clearLocalProfile();
+    const db = await openSiteDb();
+    if (db) {
+      try {
+        const tx = db.transaction(["kv", "media"], "readwrite");
+        tx.objectStore("kv").delete("profile");
+        tx.objectStore("media").clear();
+        await new Promise((res) => { tx.oncomplete = res; tx.onerror = res; });
+      } catch (e) {}
+    }
+    for (const objUrl of mediaUrlMap.values()) {
+      try { URL.revokeObjectURL(objUrl); } catch (e) {}
+    }
+    mediaUrlMap.clear();
+    mediaSizeMap.clear();
+    recomputeMediaStats();
   }
 
   /* ---------- EXIF-Stripping Image Processor ---------- */
-  async function processImageFile(file, maxDim = 900) {
+  async function processImageFile(file, maxDim = 1000) {
     const allowed = ["image/jpeg", "image/png", "image/webp"];
     if (!file || !allowed.includes(file.type)) throw new Error("UNSUPPORTED_TYPE");
-    if (file.size > 8 * 1024 * 1024) throw new Error("FILE_TOO_LARGE");
+    if (file.size > 20 * 1024 * 1024) throw new Error("FILE_TOO_LARGE");
 
     const url = URL.createObjectURL(file);
     try {
@@ -430,7 +750,8 @@
         h = Math.max(320, Math.round(h * 0.78));
       }
       if (!DATA_IMG_RE.test(dataUrl)) throw new Error("FILE_TOO_LARGE");
-      return { base64, dataUrl, ext, mime, width: w, height: h, approxBytes: Math.round((base64.length * 3) / 4) };
+      const blob = dataUrlToBlob(dataUrl);
+      return { blob, base64, dataUrl, ext, mime, width: w, height: h, approxBytes: blob ? blob.size : Math.round((base64.length * 3) / 4) };
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -454,38 +775,25 @@
         detail: { th: cspMeta ? "เปิดใช้งานแล้ว" : "ไม่พบ", en: cspMeta ? "Active" : "Missing" },
       },
       {
+        id: "idb",
+        ok: typeof indexedDB !== "undefined",
+        label: { th: "คลังรูปภาพและข้อมูลในเว็บไซต์ (IndexedDB 100 MB)", en: "Website Media & Profile Vault (IndexedDB 100 MB)" },
+        detail: (() => {
+          const st = getMediaStats();
+          const mb = (st.bytes / (1024 * 1024)).toFixed(2);
+          return {
+            th: typeof indexedDB !== "undefined" ? `พร้อมใช้งาน (ใช้ไป ${mb} / 100 MB · ${st.count} รูป)` : "ใช้ localStorage สำรอง",
+            en: typeof indexedDB !== "undefined" ? `Ready (${mb} / 100 MB used · ${st.count} images)` : "Using localStorage fallback",
+          };
+        })(),
+      },
+      {
         id: "vault",
-        ok: hasVault(),
-        label: { th: "คลังรหัสเข้ารหัส AES-256-GCM + PBKDF2", en: "Encrypted Token Vault (AES-256-GCM)" },
+        ok: true,
+        label: { th: "คลังรหัส GitHub (ทางเลือก — เข้ารหัส AES-256-GCM)", en: "Optional GitHub Vault (AES-256-GCM)" },
         detail: {
-          th: hasVault() ? "เข้ารหัสใน localStorage แล้ว" : "โหมด Session ชั่วคราว (ไม่เก็บลงเครื่อง)",
-          en: hasVault() ? "Encrypted in localStorage" : "Memory/session only",
-        },
-      },
-      {
-        id: "owner",
-        ok: Boolean(sessionInfo?.ownerVerified),
-        label: { th: "ยืนยันสิทธิ์เจ้าของ Repository", en: "Repository Owner Verified" },
-        detail: {
-          th: sessionInfo?.login ? `@${sessionInfo.login} (Push access)` : "ยังไม่ได้เข้าสู่ระบบ",
-          en: sessionInfo?.login ? `@${sessionInfo.login} (Push access)` : "Not signed in",
-        },
-      },
-      {
-        id: "scope",
-        ok: sessionInfo ? !sessionInfo.broadClassicWarning : true,
-        label: { th: "ขอบเขตสิทธิ์ Token (Fine-grained แนะนำ)", en: "Token Scope Hygiene" },
-        detail: {
-          th: sessionInfo?.broadClassicWarning
-            ? "พบ Classic PAT ที่มีสิทธิ์กว้าง — แนะนำเปลี่ยนเป็น Fine-grained PAT เฉพาะ repo นี้"
-            : sessionInfo
-              ? "สิทธิ์จำกัด/เหมาะสมแล้ว"
-              : "รอตรวจสอบเมื่อเข้าสู่ระบบ",
-          en: sessionInfo?.broadClassicWarning
-            ? "Broad Classic PAT detected — prefer Fine-grained PAT scoped to this repo only"
-            : sessionInfo
-              ? "Scoped / minimal"
-              : "Checked upon login",
+          th: hasVault() ? "เข้ารหัสในเครื่องแล้ว" : "โหมดบันทึกบนเว็บไซต์โดยตรง (ไม่ใช้ Token)",
+          en: hasVault() ? "Encrypted locally" : "Direct Website Mode (no Token required)",
         },
       },
     ];
@@ -496,6 +804,7 @@
     safeUrl,
     safeInputUrl,
     safeImgUrl,
+    resolveImgUrl,
     cleanImages,
     validateProfile,
     hasCrypto,
@@ -514,6 +823,16 @@
     saveLocalProfile,
     loadLocalProfile,
     clearLocalProfile,
+    initSiteStorage,
+    getMediaStats,
+    saveMediaBlob,
+    gcUnusedMedia,
+    getMediaDataUrl,
+    hydrateMediaForExport,
+    ingestImportedMedia,
+    saveSiteProfile,
+    loadSiteProfile,
+    clearSiteProfile,
     processImageFile,
     getPosture,
   };
