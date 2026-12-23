@@ -25,6 +25,7 @@
   let currentSha = null;
   let idleTimer = null;
   let listeners = new Set();
+  let writeWarning = false;
 
   function getIdleMinutes() {
     try {
@@ -68,6 +69,7 @@
     activeToken = "";
     sessionInfo = null;
     currentSha = null;
+    writeWarning = false;
     clearTimeout(idleTimer);
     emit({ type: "locked", reason });
   }
@@ -119,6 +121,26 @@
     return { ok: res.ok, status: res.status, headers: res.headers, data: json, raw: text };
   }
 
+  function parseWriteError(res, fallbackCode) {
+    if (res.status === 401) {
+      lockSession("expired");
+      return new Error("BAD_CREDENTIALS");
+    }
+    if (res.status === 409) return new Error("SHA_CONFLICT");
+    const msg = String(res.data?.message || "");
+    if (res.status === 403 && /personal access token|resource not accessible|write|integration/i.test(msg)) {
+      writeWarning = true;
+      emit({ type: "write-denied", message: msg });
+      return new Error("TOKEN_NO_CONTENTS_WRITE");
+    }
+    if (res.status === 403 || res.status === 404) {
+      writeWarning = true;
+      emit({ type: "write-denied", message: msg });
+      return new Error("NO_WRITE_PERMISSION");
+    }
+    return new Error(msg || fallbackCode);
+  }
+
   /* ---------- Auth & Owner Verification ---------- */
   async function loginWithToken(rawToken) {
     const tok = String(rawToken || "").trim();
@@ -140,10 +162,15 @@
     if (!repoRes.ok) throw new Error(`REPO_ACCESS_DENIED_${repoRes.status}`);
     if (!repoRes.data?.permissions?.push) throw new Error("NO_PUSH_PERMISSION");
 
-    const scopes = userRes.headers.get("x-oauth-scopes") || "";
+    const scopesHeader = userRes.headers.get("x-oauth-scopes");
+    if (scopesHeader !== null && !/(?:^|,\s*)(repo|public_repo)(?:,|$)/i.test(scopesHeader)) {
+      throw new Error("NO_PUSH_PERMISSION");
+    }
+    const scopes = scopesHeader || "";
     const expiry = userRes.headers.get("github-authentication-token-expiration") || "";
     const broadClassicWarning = Boolean(scopes && /\b(repo|admin:|delete_repo|user)\b/.test(scopes));
 
+    writeWarning = false;
     activeToken = tok;
     sessionInfo = {
       login,
@@ -212,11 +239,9 @@
       method: "PUT",
       body: JSON.stringify(body),
     });
-    if (putRes.status === 401) { lockSession("expired"); throw new Error("BAD_CREDENTIALS"); }
-    if (putRes.status === 409) throw new Error("SHA_CONFLICT");
-    if (putRes.status === 403 || putRes.status === 404) throw new Error("NO_WRITE_PERMISSION");
-    if (!putRes.ok) throw new Error(putRes.data?.message || `SAVE_FAILED_${putRes.status}`);
+    if (!putRes.ok) throw parseWriteError(putRes, `SAVE_FAILED_${putRes.status}`);
 
+    writeWarning = false;
     currentSha = putRes.data?.content?.sha || null;
     window.Security.clearDraft();
     setPendingSync(clean);
@@ -241,8 +266,8 @@
         branch: CFG.branch,
       }),
     });
-    if (res.status === 401) { lockSession("expired"); throw new Error("BAD_CREDENTIALS"); }
-    if (!res.ok) throw new Error(res.data?.message || `UPLOAD_FAILED_${res.status}`);
+    if (!res.ok) throw parseWriteError(res, `UPLOAD_FAILED_${res.status}`);
+    writeWarning = false;
     return {
       path: relPath,
       previewDataUrl: processed.dataUrl,
@@ -267,8 +292,8 @@
         branch: CFG.branch,
       }),
     });
-    if (res.status === 401) { lockSession("expired"); throw new Error("BAD_CREDENTIALS"); }
-    if (!res.ok) throw new Error(res.data?.message || `UPLOAD_FAILED_${res.status}`);
+    if (!res.ok) throw parseWriteError(res, `UPLOAD_FAILED_${res.status}`);
+    writeWarning = false;
     return { path: relPath, previewDataUrl: dataUrl };
   }
 
@@ -337,6 +362,7 @@
     isAuthenticated: () => Boolean(activeToken),
     getSessionInfo: () => (sessionInfo ? { ...sessionInfo } : null),
     getCurrentSha: () => currentSha,
+    hasWriteIssue: () => writeWarning,
     getIdleMinutes,
     setIdleMinutes,
     onSessionChange,

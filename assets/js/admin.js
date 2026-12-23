@@ -26,10 +26,10 @@
       login_sub: "เชื่อมต่อด้วย Fine-grained Personal Access Token ที่ให้สิทธิ์เฉพาะ repository นี้เท่านั้น",
       guide_title: "วิธีสร้าง Token แบบปลอดภัย (ใช้เวลา ~30 วินาที):",
       guide_steps: [
-        "กดปุ่มด้านล่างเพื่อเปิดหน้าสร้าง Token ของ GitHub",
-        "เลือก Repository access → Only select repositories → เลือก proflies",
-        "ใน Permissions → Repository permissions → เลือก Contents: Read and write",
-        "กด Generate token แล้วนำมาวางด้านล่าง",
+        "กดปุ่มด้านล่างเพื่อเปิดหน้าสร้าง Token ของ GitHub (Fine-grained)",
+        "ตรง Repository access: เปลี่ยนจาก Public เป็น Only select repositories → เลือก proflies",
+        "เปิดเมนู Permissions → Repository permissions → หา Contents แล้วตั้งเป็น Read and write (สำคัญมาก!)",
+        "กด Generate token แล้วนำมาวางด้านล่าง (หรือใช้ Classic PAT ที่ติ๊กช่อง repo)",
       ],
       create_token: "เปิดหน้าสร้าง GitHub Token ↗",
       token_label: "GitHub Personal Access Token",
@@ -74,6 +74,11 @@
       err_bad_token: "Token ไม่ถูกต้อง หรือหมดอายุแล้ว",
       err_not_owner: "ปฏิเสธการเข้าถึง: บัญชีนี้ไม่ใช่เจ้าของเว็บไซต์",
       err_no_push: "Token นี้ไม่มีสิทธิ์เขียน (Contents: Read and write) ใน repo proflies",
+      err_no_contents_write: "Token ของคุณขาดสิทธิ์ Contents: Read and write (GitHub แจ้ง Resource not accessible by personal access token) จึงยังเขียนไฟล์ขึ้น repo proflies ไม่ได้",
+      staged_local_fallback: "⚠️ Token ยังไม่มีสิทธิ์เขียนขึ้น GitHub — ระบบใส่ภาพตัวอย่างในร่างให้อัตโนมัติแล้ว กรุณาอัปเดต Token (ตั้ง Contents: Read and write)",
+      open_token_settings: "ตั้งค่า Token ใหม่ ↗",
+      fix_token_btn: "🔑 วาง Token ใหม่ (เก็บงานที่แก้ไว้)",
+      use_local_temp: "💾 ใช้โหมดบันทึกในเครื่องชั่วคราว",
       err_pin_short: "กรุณาตั้งรหัส PIN อย่างน้อย 8 ตัวอักษร",
       err_pin_mismatch: "รหัส PIN ทั้งสองช่องไม่ตรงกัน",
       err_conflict: "พบการแก้ไขใหม่บน GitHub ระหว่างที่คุณกำลังแก้ กรุณาโหลดข้อมูลล่าสุดก่อน",
@@ -116,9 +121,9 @@
       guide_title: "How to create a minimal-scope token (~30 sec):",
       guide_steps: [
         "Click the button below to open GitHub's Fine-grained Token page",
-        "Under Repository access, pick Only select repositories → proflies",
-        "Under Permissions → Repository permissions, set Contents to Read and write",
-        "Generate the token and paste it below",
+        "Under Repository access, change Public to Only select repositories → proflies",
+        "Open Permissions → Repository permissions → set Contents to Read and write (required!)",
+        "Generate the token and paste it below (or use a Classic PAT with repo checked)",
       ],
       create_token: "Create GitHub Token ↗",
       token_label: "GitHub Personal Access Token",
@@ -163,6 +168,11 @@
       err_bad_token: "Invalid or expired GitHub token",
       err_not_owner: "Access denied: account is not the repository owner",
       err_no_push: "Token lacks write access (Contents: Read & Write) on proflies",
+      err_no_contents_write: "Your GitHub token is missing 'Contents: Read and write' permission on proflies (Resource not accessible by personal access token).",
+      staged_local_fallback: "⚠️ Token lacks GitHub write access — staged image in local draft so you can preview now. Update Token permissions to publish.",
+      open_token_settings: "Fix Token Permissions ↗",
+      fix_token_btn: "🔑 Paste New Token (Keep Draft)",
+      use_local_temp: "💾 Use Local Save Mode",
       err_pin_short: "Master PIN must be at least 8 characters",
       err_pin_mismatch: "PIN confirmation does not match",
       err_conflict: "Remote file changed on GitHub while editing. Reload latest before saving.",
@@ -233,6 +243,7 @@
   let lockoutTimer = null;
   let workFilter = "";
   let portfolioFilter = "";
+  let studioWriteError = "";
 
   const stopLockoutTimer = () => { if (lockoutTimer) { clearInterval(lockoutTimer); lockoutTimer = null; } };
   const isDirty = () => Boolean(draft) && JSON.stringify(draft) !== baselineJson;
@@ -325,6 +336,9 @@
     if (err.message === "BAD_CREDENTIALS" || err.message === "INVALID_TOKEN_FORMAT") return t.err_bad_token;
     if (err.message === "UNAUTHORIZED_OWNER") return `${t.err_not_owner} (@${err.login || "?"})`;
     if (err.message === "NO_PUSH_PERMISSION") return t.err_no_push;
+    if (err.message === "TOKEN_NO_CONTENTS_WRITE" || err.message === "NO_WRITE_PERMISSION" || /resource not accessible by personal access token/i.test(err.message || "")) {
+      return t.err_no_contents_write;
+    }
     if (err.message === "PIN_TOO_SHORT") return t.err_pin_short;
     if (/failed to fetch|networkerror|load failed/i.test(err.message || "")) {
       return App.getLang() === "en"
@@ -523,6 +537,7 @@
   async function afterLoginSuccess() {
     closeAuthModal();
     localMode = false;
+    studioWriteError = "";
     try {
       const live = await GH.fetchLiveProfileFromApi();
       baselineJson = JSON.stringify(live.profile);
@@ -1268,6 +1283,43 @@
     `;
   }
 
+  function renderWriteAlert() {
+    const slot = $("#studio-write-alert");
+    if (!slot) return;
+    if (!studioWriteError || localMode) {
+      slot.hidden = true;
+      slot.innerHTML = "";
+      return;
+    }
+    const t = L();
+    slot.hidden = false;
+    slot.innerHTML = `
+      <div class="adm-warn studio-alert" role="alert">
+        <p><strong>⚠️ ${esc(biTxt("ไม่สามารถอัปโหลดหรือบันทึกขึ้น GitHub ได้", "GitHub Write Permission Needed"))}</strong></p>
+        <p>${esc(studioWriteError)}</p>
+        <div class="auth-actions">
+          <a class="btn btn-ghost btn-sm" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">${esc(t.open_token_settings)}</a>
+          <button type="button" class="btn btn-primary btn-sm" id="studio-fix-token">${esc(t.fix_token_btn)}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="studio-switch-local">${esc(t.use_local_temp)}</button>
+        </div>
+      </div>`;
+    $("#studio-fix-token", slot).onclick = () => {
+      Sec.saveDraft(draft);
+      closeStudio();
+      authOpen = true;
+      forceTokenSetup = true;
+      renderAuthModal();
+    };
+    $("#studio-switch-local", slot).onclick = () => {
+      studioWriteError = "";
+      if (GH.isAuthenticated()) GH.lockSession("manual");
+      localMode = true;
+      studioOpen = true;
+      renderStudio();
+      handlePublish();
+    };
+  }
+
   function renderStudio() {
     if (!studioOpen) return;
     let backdrop = $("#studio-backdrop");
@@ -1310,6 +1362,7 @@
         <div class="studio-tabs" role="tablist">
           ${tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === activeTab}">${esc(label)}</button>`).join("")}
         </div>
+        <div id="studio-write-alert" hidden></div>
         <div class="studio-body" id="studio-body"></div>
         <footer class="studio-foot">
           <span class="dirty-badge" id="studio-dirty">${esc(isDirty() ? t.dirty : (localMode ? t.local_banner : t.synced))}</span>
@@ -1351,6 +1404,7 @@
     };
 
     $("#studio-publish", backdrop).onclick = handlePublish;
+    renderWriteAlert();
     renderTabBody();
   }
 
@@ -1599,12 +1653,24 @@
       };
     });
 
-    // Shared upload handler supporting GitHub mode AND Local Preview mode
+    // Shared upload handler supporting GitHub mode AND Local Preview / 403-fallback mode
     const handleSingleFile = async (file, prefix, maxDim) => {
       if (GH.isAuthenticated() && !localMode) {
-        const up = await GH.uploadImageAsset(file, prefix, maxDim);
-        App.setTempImage(up.path, up.previewDataUrl);
-        return { url: up.path, bytes: up.bytes, label: up.path };
+        try {
+          const up = await GH.uploadImageAsset(file, prefix, maxDim);
+          studioWriteError = "";
+          renderWriteAlert();
+          App.setTempImage(up.path, up.previewDataUrl);
+          return { url: up.path, bytes: up.bytes, label: up.path };
+        } catch (err) {
+          if (err?.message === "TOKEN_NO_CONTENTS_WRITE" || err?.message === "NO_WRITE_PERMISSION") {
+            studioWriteError = mapAuthError(err);
+            const processed = await Sec.processImageFile(file, Math.min(maxDim, 800));
+            renderWriteAlert();
+            return { url: processed.dataUrl, bytes: processed.approxBytes, label: biTxt("ตัวอย่างในเครื่อง", "local draft"), fellBack: true };
+          }
+          throw err;
+        }
       }
       const processed = await Sec.processImageFile(file, Math.min(maxDim, 800));
       return { url: processed.dataUrl, bytes: processed.approxBytes, label: "local WebP" };
@@ -1623,17 +1689,19 @@
         try {
           const list = ensureImagesList(item);
           let added = 0;
+          let usedFallback = false;
           for (const f of files.slice(0, 6)) {
             if (list.length >= 8) break;
             const res = await handleSingleFile(f, `${scope}-${idx + 1}`, 1000);
+            if (res.fellBack) usedFallback = true;
             if (!list.includes(res.url)) { list.push(res.url); added++; }
           }
           item.images = list;
           if (!item.image && list.length) item.image = list[0];
           commitDraftChange(true);
-          App.toast(added ? L().added_imgs.replace("{n}", added) : L().deck_full);
+          App.toast(usedFallback ? L().staged_local_fallback : (added ? L().added_imgs.replace("{n}", added) : L().deck_full));
         } catch (err) {
-          App.toast(err.message || "Upload failed");
+          App.toast(mapAuthError(err));
         } finally {
           inp.value = "";
         }
@@ -1703,9 +1771,9 @@
           const res = await handleSingleFile(file, inp.dataset.prefix || "img", Number(inp.dataset.maxdim || 640));
           setByPath(draft, inp.dataset.uploadTarget, res.url);
           commitDraftChange(true);
-          App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
+          App.toast(res.fellBack ? L().staged_local_fallback : `✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
-          App.toast(err.message || "Upload failed");
+          App.toast(mapAuthError(err));
         } finally {
           inp.value = "";
         }
@@ -1724,9 +1792,9 @@
           item.image = res.url;
           item.images = [res.url, ...list].slice(0, 8);
           commitDraftChange(true);
-          App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
+          App.toast(res.fellBack ? L().staged_local_fallback : `✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
-          App.toast(err.message || "Upload failed");
+          App.toast(mapAuthError(err));
         } finally {
           inp.value = "";
         }
@@ -1745,9 +1813,9 @@
           item.image = res.url;
           item.images = [res.url, ...list].slice(0, 8);
           commitDraftChange(true);
-          App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
+          App.toast(res.fellBack ? L().staged_local_fallback : `✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
-          App.toast(err.message || "Upload failed");
+          App.toast(mapAuthError(err));
         } finally {
           inp.value = "";
         }
@@ -1925,6 +1993,8 @@
       const prepared = await uploadPendingDataUrls(draft);
       const res = await GH.commitProfile(prepared, msg);
       Sec.clearLocalProfile();
+      studioWriteError = "";
+      renderWriteAlert();
       draft = JSON.parse(JSON.stringify(res.profile));
       baselineJson = JSON.stringify(res.profile);
       App.setProfile(draft, { applyPet: true, applyStyle: true });
@@ -1943,6 +2013,10 @@
           renderTabBody();
         }
       } else {
+        if (err?.message === "TOKEN_NO_CONTENTS_WRITE" || err?.message === "NO_WRITE_PERMISSION" || /resource not accessible by personal access token/i.test(err?.message || "")) {
+          studioWriteError = mapAuthError(err);
+          renderWriteAlert();
+        }
         App.toast(mapAuthError(err));
       }
     } finally {
@@ -2011,7 +2085,14 @@
 
   GH.onSessionChange((ev) => {
     updateAdminChrome();
-    if (ev.type === "locked") {
+    if (ev.type === "unlocked") {
+      studioWriteError = "";
+      if (studioOpen) renderWriteAlert();
+    } else if (ev.type === "write-denied") {
+      studioWriteError = L().err_no_contents_write;
+      if (studioOpen) renderWriteAlert();
+    } else if (ev.type === "locked") {
+      studioWriteError = "";
       closeStudio();
       if (ev.reason === "idle") App.toast(L().locked_idle);
     }

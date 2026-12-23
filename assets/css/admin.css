@@ -114,6 +114,9 @@
 .studio-tabs button:hover { background: var(--bg-2); color: var(--ink); }
 .studio-tabs button[aria-selected="true"] { background: var(--a1); color: var(--on-a); border-color: var(--ol); }
 
+.studio-alert { margin: .75rem 1.35rem 0; display: grid; gap: .45rem; }
+.studio-alert p { margin: 0; line-height: 1.45; }
+.studio-alert .auth-actions { margin-top: .15rem; }
 .studio-body { flex: 1; overflow-y: auto; padding: 1.2rem 1.35rem; }
 .adm-filter-bar { display: flex; align-items: center; gap: .5rem; margin-bottom: .9rem; }
 .adm-filter-bar .adm-input { flex: 1; }
