@@ -115,6 +115,40 @@
       deck_full: "ครบ 8 รูปแล้ว (เต็มจำนวน)",
       run_health: "ตรวจสุขภาพระบบทั้งหมด",
       health_running: "กำลังตรวจสอบระบบและรูปภาพ...",
+      cyber_title_login: "SYSTEM ACCESS PORTAL",
+      cyber_sub_login: "ยืนยันตัวตนด้วย Username และ Password ที่เข้ารหัสด้วย PBKDF2-SHA256",
+      cyber_title_init: "INITIALIZE ADMIN ACCESS",
+      cyber_sub_init: "ตั้งค่าบัญชีผู้ดูแลระบบครั้งแรก เพื่อปกป้อง Studio และคลังภาพ 100 MB",
+      cyber_tab_login: "🔐 เข้าสู่ระบบ (Sign In)",
+      cyber_tab_setup: "⚡ สร้างบัญชี (Setup)",
+      user_label: "ชื่อผู้ใช้ (Username)",
+      user_ph: "เช่น somrak หรือ admin01 (3-32 ตัวอักษร)",
+      display_label: "ชื่อแสดงผล (Display Name — ไม่บังคับ)",
+      display_ph: "เช่น Somrak (Admin)",
+      pass_label: "รหัสผ่าน (Password อย่างน้อย 8 ตัว)",
+      pass_confirm: "ยืนยันรหัสผ่านอีกครั้ง",
+      remember_user: "จำชื่อผู้ใช้ไว้ในเครื่อง (ไม่บันทึกรหัสผ่าน)",
+      btn_cyber_login: "🔓 ยืนยันตัวตนและเข้าสู่ระบบ",
+      btn_cyber_setup: "⚡ เข้ารหัสและสร้างบัญชีผู้ดูแล",
+      cyber_verifying: "กำลังถอดรหัส PBKDF2-SHA256 และตรวจสอบสิทธิ์...",
+      cyber_granted: "✓ ACCESS GRANTED — ยินดีต้อนรับ @{u} ({role})",
+      cyber_setup_locked_note: "มีบัญชีผู้ดูแลหลักอยู่ในระบบแล้ว กรุณาเข้าสู่ระบบที่แท็บ Sign In (สามารถเพิ่มผู้ใช้ใหม่ได้หลังเข้าสู่ระบบในแท็บ ความปลอดภัย)",
+      cyber_reset_lbl: "ลืมรหัสผ่าน หรือต้องการตั้งค่าบัญชีในเครื่องใหม่?",
+      cyber_reset_btn: "ล้างบัญชีในเครื่อง",
+      cyber_reset_confirm: "คำเตือน: การล้างบัญชีจะลบบัญชีผู้ใช้และรหัสผ่านทั้งหมดในเบราว์เซอร์นี้ (ข้อมูลเว็บและรูปที่อัปโหลดยังคงอยู่) ต้องการดำเนินการต่อหรือไม่?",
+      err_bad_auth: "Username หรือ Password ไม่ถูกต้อง (ผิด {n} ครั้ง)",
+      err_user_short: "Username ต้องมี 3–32 ตัว (ใช้ได้เฉพาะ a-z, 0-9, ., _, -)",
+      err_pass_short: "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",
+      err_pass_mismatch: "รหัสผ่านทั้งสองช่องไม่ตรงกัน",
+      err_user_exists: "Username นี้ถูกใช้งานแล้ว",
+      err_crypto: "Web Crypto API ต้องทำงานภายใต้ HTTPS หรือ localhost เท่านั้น",
+      err_forbidden_role: "สิทธิ์บัญชีนี้ไม่สามารถดำเนินการคำสั่งนี้ได้",
+      err_last_admin: "ต้องมีบัญชีสิทธิ์ Admin อย่างน้อย 1 บัญชีเสมอ",
+      caps_on: "CAPS LOCK เปิดอยู่",
+      banner_locked: "💾 มีข้อมูลเว็บที่ปรับแต่งไว้ · 🔒 ล็อกอยู่",
+      unlock_login_btn: "🔐 เข้าสู่ระบบ",
+      viewer_ro: "👁️ บัญชีสิทธิ์ VIEWER (โหมดดูข้อมูลและตรวจสุขภาพระบบอย่างเดียว — แก้ไข/บันทึกไม่ได้)",
+      admin_only_note: "เฉพาะสิทธิ์ ADMIN เท่านั้น",
     },
     en: {
       admin_btn: "Admin",
@@ -214,6 +248,40 @@
       deck_full: "Gallery limit reached (max 8 images)",
       run_health: "Run Full System Check",
       health_running: "Checking system & assets...",
+      cyber_title_login: "SYSTEM ACCESS PORTAL",
+      cyber_sub_login: "Authenticate with Username & Password protected by PBKDF2-SHA256.",
+      cyber_title_init: "INITIALIZE ADMIN ACCESS",
+      cyber_sub_init: "Set up your primary Admin account to lock & protect the studio & 100 MB vault.",
+      cyber_tab_login: "🔐 Sign In",
+      cyber_tab_setup: "⚡ Create Admin",
+      user_label: "Username",
+      user_ph: "e.g. somrak or admin01 (3-32 chars)",
+      display_label: "Display Name (Optional)",
+      display_ph: "e.g. Somrak (Admin)",
+      pass_label: "Password (min 8 chars)",
+      pass_confirm: "Confirm Password",
+      remember_user: "Remember username on this browser (password never stored)",
+      btn_cyber_login: "🔓 Authenticate & Enter",
+      btn_cyber_setup: "⚡ Initialize & Enter Studio",
+      cyber_verifying: "Deriving PBKDF2-SHA256 key & verifying...",
+      cyber_granted: "✓ ACCESS GRANTED — Welcome @{u} ({role})",
+      cyber_setup_locked_note: "An Admin account already exists on this browser. Please sign in on the Sign In tab (additional users can be added inside Studio → Security).",
+      cyber_reset_lbl: "Forgot password or want to reset local accounts?",
+      cyber_reset_btn: "Reset Auth Vault",
+      cyber_reset_confirm: "Warning: This will delete all local user accounts & credentials in this browser (your website edits and images remain safe). Continue?",
+      err_bad_auth: "Invalid username or password ({n} failed attempt(s))",
+      err_user_short: "Username must be 3–32 chars (a-z, 0-9, ., _, -)",
+      err_pass_short: "Password must be at least 8 characters",
+      err_pass_mismatch: "Password confirmation does not match",
+      err_user_exists: "Username already exists",
+      err_crypto: "Web Crypto API requires HTTPS or localhost",
+      err_forbidden_role: "Your account role cannot perform this action",
+      err_last_admin: "At least one Admin account must remain",
+      caps_on: "CAPS LOCK ON",
+      banner_locked: "💾 Custom edits saved · 🔒 Locked",
+      unlock_login_btn: "🔐 Sign In",
+      viewer_ro: "👁️ VIEWER Mode (Read-only inspection — editing and saving are disabled)",
+      admin_only_note: "Admin role required",
     },
   };
 
@@ -246,6 +314,7 @@
 
   let rootEl = $("#admin-root");
   let authOpen = false;
+  let authTab = "login";
   let studioOpen = false;
   let localMode = false;
   let activeTab = "general";
@@ -263,19 +332,31 @@
 
   const stopLockoutTimer = () => { if (lockoutTimer) { clearInterval(lockoutTimer); lockoutTimer = null; } };
   const isDirty = () => Boolean(draft) && JSON.stringify(draft) !== baselineJson;
+  const activeSiteSess = () => (Sec.getSiteSession ? Sec.getSiteSession() : null);
+  const isViewerRole = () => !GH.isAuthenticated() && activeSiteSess()?.role === "viewer";
+  const isAdminRole = () => GH.isAuthenticated() || activeSiteSess()?.role === "admin";
+  const strengthScore = (pwd) => {
+    const s = String(pwd || "");
+    if (!s) return 0;
+    const st = Sec.pinStrength(s);
+    return Math.min(4, Math.max(1, st.level + 1));
+  };
 
   /* ---------- header / banner sync ---------- */
   function updateAdminChrome() {
-    const authed = GH.isAuthenticated();
+    const ghAuthed = GH.isAuthenticated();
+    const siteSess = activeSiteSess();
+    const authed = Boolean(ghAuthed || siteSess);
     const hasLocal = Sec.hasLocalProfile && Sec.hasLocalProfile();
-    document.body.classList.toggle("is-editing", Boolean(authed || hasLocal));
+    document.body.classList.toggle("is-editing", Boolean(ghAuthed || (siteSess && siteSess.role !== "viewer")));
+
     const hdrBtn = $("#admin-btn");
     const hdrIcon = $("#admin-btn-icon");
     if (hdrBtn && hdrIcon) {
-      hdrBtn.classList.toggle("is-unlocked", authed || hasLocal);
-      hdrIcon.textContent = authed ? "🔓" : (hasLocal ? "🛠️" : "🔐");
+      hdrBtn.classList.toggle("is-unlocked", authed);
+      hdrIcon.textContent = ghAuthed ? "🔓" : (siteSess ? "🛡️" : "🔐");
       hdrBtn.setAttribute("aria-label", authed ? L().admin_unlocked : L().admin_btn);
-      hdrBtn.title = authed ? L().admin_unlocked : L().admin_btn;
+      hdrBtn.title = authed ? `${L().admin_unlocked}${siteSess ? ` (@${siteSess.username})` : ""}` : L().admin_btn;
     }
 
     let banner = $(".admin-banner");
@@ -285,7 +366,7 @@
         banner.className = "admin-banner";
         document.body.appendChild(banner);
       }
-      if (authed) {
+      if (ghAuthed) {
         banner.classList.remove("is-local");
         const s = GH.getSessionInfo();
         banner.innerHTML = `
@@ -293,13 +374,18 @@
           <button type="button" data-act="open-studio">${esc(L().admin_unlocked)}</button>
           <button type="button" data-act="lock">${esc(L().lock_now)}</button>
         `;
+      } else if (siteSess) {
+        banner.classList.add("is-local");
+        banner.innerHTML = `
+          <span>🛡️ @${esc(siteSess.username)} · ${esc(siteSess.role.toUpperCase())}${isDirty() ? " *" : ""}</span>
+          <button type="button" data-act="open-local">${esc(L().admin_unlocked)}</button>
+          <button type="button" data-act="site-lock">${esc(L().lock_now)}</button>
+        `;
       } else {
         banner.classList.add("is-local");
         banner.innerHTML = `
-          <span>${esc(L().local_banner)}${isDirty() ? " *" : ""}</span>
-          <button type="button" data-act="open-local">${esc(L().admin_unlocked)}</button>
-          <button type="button" data-act="open-auth">GitHub</button>
-          <button type="button" data-act="reset-local">${esc(L().local_reset)}</button>
+          <span>${esc(L().banner_locked)}</span>
+          <button type="button" data-act="open-auth">${esc(L().unlock_login_btn)}</button>
         `;
       }
       banner.onclick = async (e) => {
@@ -307,30 +393,20 @@
         if (!b) return;
         if (b.dataset.act === "open-studio") openStudio(false);
         if (b.dataset.act === "open-local") openStudio(true);
-        if (b.dataset.act === "open-auth") { authOpen = true; forceTokenSetup = false; renderAuthModal(); }
+        if (b.dataset.act === "open-auth") openAuthModal();
         if (b.dataset.act === "lock") { GH.lockSession("manual"); closeStudio(); }
-        if (b.dataset.act === "reset-local") {
-          const st = Sec.getMediaStats ? Sec.getMediaStats() : { count: 0 };
-          if ((st.count > 0 || isDirty()) && !confirm(L().confirm_reset_site)) return;
-          if (Sec.clearSiteProfile) await Sec.clearSiteProfile();
-          else Sec.clearLocalProfile();
-          Sec.clearDraft();
-          draft = null;
-          localMode = false;
-          closeStudio();
-          await App.reloadFromStore(true);
-          updateAdminChrome();
-          App.toast("✓ " + L().local_reset);
-        }
+        if (b.dataset.act === "site-lock") { Sec.logoutSiteUser && Sec.logoutSiteUser("manual"); closeStudio(); App.toast("🔒"); }
       };
     } else if (banner) {
       banner.remove();
     }
   }
 
-  /* ---------- Auth Modal ---------- */
+  /* ---------- High-Tech Cyber Auth Portal Modal ---------- */
   function openAuthModal() {
     if (GH.isAuthenticated()) { openStudio(false); return; }
+    if (Sec.isSiteAuthed && Sec.isSiteAuthed()) { openStudio(true); return; }
+    authTab = Sec.hasSiteUsers && !Sec.hasSiteUsers() ? "setup" : "login";
     authOpen = true;
     forceTokenSetup = false;
     renderAuthModal();
@@ -352,6 +428,14 @@
     if (err.message === "MEDIA_QUOTA_EXCEEDED") return t.local_storage_full;
     if (err.message === "FILE_TOO_LARGE") return biTxt("ไฟล์ภาพมีขนาดใหญ่เกิน 20 MB", "Image file exceeds 20 MB limit");
     if (err.message === "UNSUPPORTED_TYPE") return biTxt("รองรับเฉพาะไฟล์ JPG, PNG และ WebP เท่านั้น", "Only JPG, PNG, and WebP images are supported");
+    if (err.message === "BAD_AUTH_CREDENTIALS") return t.err_bad_auth.replace("{n}", err.failInfo?.fails || 1);
+    if (err.message === "INVALID_USERNAME") return t.err_user_short;
+    if (err.message === "PASSWORD_TOO_SHORT" || err.message === "PASSWORD_REQUIRED") return t.err_pass_short;
+    if (err.message === "USER_EXISTS") return t.err_user_exists;
+    if (err.message === "ADMIN_ALREADY_EXISTS") return t.cyber_setup_locked_note;
+    if (err.message === "CRYPTO_UNAVAILABLE") return t.err_crypto;
+    if (err.message === "FORBIDDEN_ROLE") return t.err_forbidden_role;
+    if (err.message === "LAST_ADMIN_REQUIRED") return t.err_last_admin;
     if (err.message === "BAD_PIN") return t.err_bad_pin.replace("{n}", err.failInfo?.fails || "?");
     if (err.message === "VAULT_WIPED") return t.err_vault_wiped;
     if (err.message === "LOCKED_OUT") return t.err_locked_out.replace("{s}", Math.ceil((err.lockedMs || 0) / 1000));
@@ -370,7 +454,7 @@
     return err.message || "Authentication failed";
   }
 
-  function renderAuthModal(errorMsg = "") {
+  function renderAuthModal(errorMsg = "", opts = {}) {
     if (!authOpen) return;
     stopLockoutTimer();
     let modal = $("#auth-modal");
@@ -378,78 +462,373 @@
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "auth-modal";
-      modal.className = "modal-backdrop";
+      modal.className = "modal-backdrop cyber-backdrop";
       modal.setAttribute("role", "dialog");
       modal.setAttribute("aria-modal", "true");
       rootEl.appendChild(modal);
     }
     const t = L();
+    const hasUsers = Boolean(Sec.hasSiteUsers && Sec.hasSiteUsers());
+    const userCount = Sec.listSiteUsers ? Sec.listSiteUsers().length : 0;
+    const siteGuard = Sec.getSiteGuardStatus ? Sec.getSiteGuardStatus() : { fails: 0, lockedMs: 0 };
+    const siteWaitSec = Math.ceil((siteGuard.lockedMs || 0) / 1000);
+    const lastUser = Sec.getLastSiteUser ? Sec.getLastSiteUser() : "";
+
     const hasVault = !forceTokenSetup && Sec.hasVault();
     const meta = hasVault ? Sec.getVaultMeta() : null;
-    const guard = Sec.getGuardStatus();
+    const ghGuard = Sec.getGuardStatus();
+    const ghWaitSec = Math.ceil(ghGuard.lockedMs / 1000);
     const canCrypto = Sec.hasCrypto();
-    const openAdv = Boolean(errorMsg || forceTokenSetup);
+    const openGhAdv = Boolean(forceTokenSetup || opts.openGh);
 
-    const siteBoxHtml = `
-      <div class="auth-head">
-        <span class="auth-badge">🛠️</span>
-        <div><h2>${esc(t.site_studio_title)}</h2></div>
-      </div>
-      <p class="auth-sub">${esc(t.site_studio_sub)}</p>
-      <div class="auth-site-box">
-        <div class="quota-pill" id="auth-quota-pill">${esc(formatQuota())}</div>
-        <button type="button" class="btn btn-primary auth-site-btn" id="enter-local-mode">${esc(t.local_mode_btn)}</button>
-        <p>${esc(t.local_mode_desc)}</p>
+    const statusState = siteWaitSec > 0 ? "locked" : (errorMsg ? "denied" : "ready");
+    const statusText = siteWaitSec > 0
+      ? `LOCKDOWN ${siteWaitSec}s`
+      : (errorMsg ? "AUTH DENIED" : (authTab === "setup" && !hasUsers ? "INIT REQUIRED" : (lastUser ? `ID: @${lastUser}` : "AWAITING KEY")));
+
+    const reticleSvg = `
+      <div class="cyber-reticle" aria-hidden="true">
+        <svg class="cyber-ring" viewBox="0 0 80 80" fill="none">
+          <circle cx="40" cy="40" r="35" stroke="currentColor" stroke-width="1.5" stroke-dasharray="10 6 3 6" />
+          <polygon points="40,4 71,22 71,58 40,76 9,58 9,22" stroke="currentColor" stroke-width="1.2" stroke-opacity="0.55" />
+        </svg>
+        <svg class="cyber-ring-inner" viewBox="0 0 60 60" fill="none">
+          <circle cx="30" cy="30" r="24" stroke="currentColor" stroke-width="1.4" stroke-dasharray="14 8" />
+        </svg>
+        <div class="cyber-core-icon">${authTab === "setup" && !hasUsers ? "⚡" : "🛡️"}</div>
       </div>`;
 
-    if (hasVault) {
-      const waitSec = Math.ceil(guard.lockedMs / 1000);
-      modal.innerHTML = `
-        <div class="modal-card auth-card">
-          <button type="button" class="modal-close" id="auth-close" aria-label="${esc(t.close)}">✕</button>
-          ${siteBoxHtml}
-          <details class="auth-advanced"${openAdv ? " open" : ""}>
-            <summary>${esc(t.github_adv_title)}</summary>
-            <p class="auth-sub">${esc(t.unlock_title)}${meta?.login ? ` (@${esc(meta.login)})` : ""} — ${esc(t.unlock_sub)}</p>
-            ${errorMsg ? `<div class="adm-error" role="alert">${esc(errorMsg)}</div>` : ""}
-            ${waitSec > 0 ? `<div class="adm-warn" id="unlock-cooldown">${esc(t.err_locked_out.replace("{s}", waitSec))}</div>` : ""}
-            <form id="unlock-form" autocomplete="off">
-              <div class="adm-field">
-                <label for="vault-pin">${esc(t.pin_label)}</label>
-                <input class="adm-input" type="password" id="vault-pin" required minlength="8" autocomplete="current-password" ${waitSec > 0 ? "disabled" : ""} />
-              </div>
-              <div class="auth-actions">
-                <button type="submit" class="btn btn-primary" id="unlock-submit" ${waitSec > 0 ? "disabled" : ""}>${esc(t.unlock_btn)}</button>
-                <button type="button" class="link-btn" id="switch-to-token">${esc(t.reset_vault)}</button>
-              </div>
-            </form>
-          </details>
-        </div>`;
+    const loginPanelHtml = `
+      ${errorMsg && authTab === "login" ? `<div class="cyber-alert" id="cyber-err" role="alert">${esc(errorMsg)}</div>` : ""}
+      ${siteWaitSec > 0 ? `<div class="cyber-alert is-warn" id="cyber-cooldown">${esc(t.err_locked_out.replace("{s}", siteWaitSec))}</div>` : ""}
+      <form id="cyber-login-form" autocomplete="on">
+        <div class="cyber-field">
+          <div class="cyber-label-row"><label for="cyber-user">${esc(t.user_label)}</label></div>
+          <div class="cyber-input-row">
+            <span class="cyber-prefix">USR</span>
+            <input class="cyber-input" type="text" id="cyber-user" value="${esc(lastUser)}" placeholder="${esc(t.user_ph)}" required minlength="3" maxlength="32" autocomplete="username" spellcheck="false" ${siteWaitSec > 0 ? "disabled" : ""} />
+          </div>
+        </div>
+        <div class="cyber-field">
+          <div class="cyber-label-row">
+            <label for="cyber-pass">${esc(t.pass_label)}</label>
+            <span class="cyber-caps-warn" id="cyber-caps-login" hidden>${esc(t.caps_on)}</span>
+          </div>
+          <div class="cyber-input-row">
+            <span class="cyber-prefix">KEY</span>
+            <input class="cyber-input" type="password" id="cyber-pass" placeholder="••••••••" required autocomplete="current-password" ${siteWaitSec > 0 ? "disabled" : ""} />
+            <button type="button" class="cyber-eye-btn" id="cyber-toggle-pass">${esc(t.show)}</button>
+          </div>
+        </div>
+        <label class="cyber-check">
+          <input type="checkbox" id="cyber-rem-user" checked />
+          <span>${esc(t.remember_user)}</span>
+        </label>
+        <button type="submit" class="cyber-submit" id="cyber-login-submit" ${siteWaitSec > 0 ? "disabled" : ""}>${esc(t.btn_cyber_login)}</button>
+      </form>`;
 
-      if (waitSec > 0) {
-        lockoutTimer = setInterval(() => {
-          const rem = Math.ceil((Sec.getGuardStatus().lockedMs || 0) / 1000);
-          const warnEl = $("#unlock-cooldown", modal);
-          if (rem <= 0) {
-            stopLockoutTimer();
-            if (warnEl) warnEl.remove();
-            const pinEl = $("#vault-pin", modal);
-            const subEl = $("#unlock-submit", modal);
-            if (pinEl) { pinEl.disabled = false; pinEl.focus(); }
-            if (subEl) subEl.disabled = false;
-            return;
-          }
-          if (warnEl) warnEl.textContent = L().err_locked_out.replace("{s}", rem);
-        }, 1000);
+    const setupPanelHtml = hasUsers
+      ? `<div class="cyber-alert is-warn" role="status">${esc(t.cyber_setup_locked_note)}</div>
+         <button type="button" class="cyber-submit" id="btn-back-to-login">${esc(t.cyber_tab_login)}</button>`
+      : `${errorMsg && authTab === "setup" ? `<div class="cyber-alert" id="cyber-err" role="alert">${esc(errorMsg)}</div>` : ""}
+         <form id="cyber-setup-form" autocomplete="off">
+           <div class="cyber-field">
+             <div class="cyber-label-row"><label for="setup-user">${esc(t.user_label)}</label></div>
+             <div class="cyber-input-row">
+               <span class="cyber-prefix">USR</span>
+               <input class="cyber-input" type="text" id="setup-user" placeholder="${esc(t.user_ph)}" required minlength="3" maxlength="32" pattern="[a-zA-Z0-9._\\-]{3,32}" spellcheck="false" autocomplete="username" />
+             </div>
+           </div>
+           <div class="cyber-field">
+             <div class="cyber-label-row"><label for="setup-display">${esc(t.display_label)}</label></div>
+             <div class="cyber-input-row">
+               <span class="cyber-prefix">TAG</span>
+               <input class="cyber-input" type="text" id="setup-display" placeholder="${esc(t.display_ph)}" maxlength="48" />
+             </div>
+           </div>
+           <div class="cyber-field">
+             <div class="cyber-label-row">
+               <label for="setup-pass">${esc(t.pass_label)}</label>
+               <span class="cyber-caps-warn" id="cyber-caps-setup" hidden>${esc(t.caps_on)}</span>
+             </div>
+             <div class="cyber-input-row">
+               <span class="cyber-prefix">KEY</span>
+               <input class="cyber-input" type="password" id="setup-pass" placeholder="••••••••" required minlength="8" autocomplete="new-password" />
+               <button type="button" class="cyber-eye-btn" id="setup-toggle-pass">${esc(t.show)}</button>
+             </div>
+             <div class="cyber-strength" id="setup-strength" data-level="0">
+               <div class="cyber-segs"><span class="cyber-seg"></span><span class="cyber-seg"></span><span class="cyber-seg"></span><span class="cyber-seg"></span></div>
+               <span class="cyber-strength-txt" id="setup-strength-txt"></span>
+             </div>
+           </div>
+           <div class="cyber-field">
+             <div class="cyber-label-row"><label for="setup-pass2">${esc(t.pass_confirm)}</label></div>
+             <div class="cyber-input-row">
+               <span class="cyber-prefix">CHK</span>
+               <input class="cyber-input" type="password" id="setup-pass2" placeholder="••••••••" required minlength="8" autocomplete="new-password" />
+             </div>
+           </div>
+           <button type="submit" class="cyber-submit" id="cyber-setup-submit">${esc(t.btn_cyber_setup)}</button>
+         </form>`;
+
+    const ghUnlockHtml = `
+      <p class="auth-sub">${esc(t.unlock_title)}${meta?.login ? ` (@${esc(meta.login)})` : ""} — ${esc(t.unlock_sub)}</p>
+      ${ghWaitSec > 0 ? `<div class="cyber-alert is-warn" id="unlock-cooldown">${esc(t.err_locked_out.replace("{s}", ghWaitSec))}</div>` : ""}
+      <form id="unlock-form" autocomplete="off">
+        <div class="adm-field">
+          <label for="vault-pin">${esc(t.pin_label)}</label>
+          <input class="adm-input" type="password" id="vault-pin" required minlength="8" autocomplete="current-password" ${ghWaitSec > 0 ? "disabled" : ""} />
+        </div>
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary btn-sm" id="unlock-submit" ${ghWaitSec > 0 ? "disabled" : ""}>${esc(t.unlock_btn)}</button>
+          <button type="button" class="link-btn" id="switch-to-token">${esc(t.reset_vault)}</button>
+        </div>
+      </form>`;
+
+    const fineUrl = "https://github.com/settings/personal-access-tokens/new";
+    const ghTokenHtml = `
+      <p class="auth-sub">${esc(t.login_title)} — ${esc(t.login_sub)}</p>
+      <div class="guide-box">
+        <strong>${esc(t.guide_title)}</strong>
+        <ol>${t.guide_steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
+        <a class="guide-link" href="${fineUrl}" target="_blank" rel="noopener">${esc(t.create_token)}</a>
+      </div>
+      <form id="token-form" autocomplete="off">
+        <div class="adm-field">
+          <label for="gh-token">${esc(t.token_label)}</label>
+          <div class="input-row">
+            <input class="adm-input" type="password" id="gh-token" placeholder="${esc(t.token_ph)}" required autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn btn-ghost btn-sm" id="toggle-tok">${esc(t.show)}</button>
+          </div>
+        </div>
+        <label class="adm-check">
+          <input type="checkbox" id="save-vault" ${canCrypto ? "checked" : "disabled"} />
+          <span>${esc(t.remember_vault)}<br><small>${esc(t.session_only_note)}</small></span>
+        </label>
+        <div id="pin-wrap">
+          <div class="adm-field">
+            <label for="setup-pin">${esc(t.pin_label)}</label>
+            <input class="adm-input" type="password" id="setup-pin" minlength="8" autocomplete="new-password" />
+            <div class="cyber-strength" id="pin-strength" data-level="0">
+              <div class="cyber-segs"><span class="cyber-seg"></span><span class="cyber-seg"></span><span class="cyber-seg"></span><span class="cyber-seg"></span></div>
+              <span class="cyber-strength-txt" id="pin-meter-label"></span>
+            </div>
+          </div>
+          <div class="adm-field">
+            <label for="setup-pin2">${esc(t.pin_confirm)}</label>
+            <input class="adm-input" type="password" id="setup-pin2" minlength="8" autocomplete="new-password" />
+          </div>
+        </div>
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary btn-sm" id="token-submit">${esc(t.login_btn)}</button>
+        </div>
+      </form>`;
+
+    modal.innerHTML = `
+      <div class="modal-card cyber-auth-card${opts.shake ? " is-shake" : ""}" id="cyber-auth-card">
+        <span class="cyber-corner tl" aria-hidden="true"></span>
+        <span class="cyber-corner tr" aria-hidden="true"></span>
+        <span class="cyber-corner bl" aria-hidden="true"></span>
+        <span class="cyber-corner br" aria-hidden="true"></span>
+        <div class="cyber-scanline" aria-hidden="true"></div>
+        <button type="button" class="cyber-close" id="auth-close" aria-label="${esc(t.close)}">✕</button>
+
+        <div class="cyber-hud-bar">
+          <span class="cyber-chip">SEC-CORE v2.4</span>
+          <span class="cyber-chip">PBKDF2-310K</span>
+          <span class="cyber-status-pill" id="cyber-status-pill" data-state="${statusState}">${esc(statusText)}</span>
+        </div>
+
+        <div class="cyber-hero">
+          ${reticleSvg}
+          <div>
+            <h2 class="cyber-title">${esc(authTab === "setup" && !hasUsers ? t.cyber_title_init : t.cyber_title_login)}</h2>
+            <p class="cyber-sub">${esc(authTab === "setup" && !hasUsers ? t.cyber_sub_init : t.cyber_sub_login)}</p>
+          </div>
+        </div>
+
+        <div class="cyber-tabs" role="tablist">
+          <button type="button" role="tab" id="tab-cyber-login" aria-selected="${authTab === "login"}">${esc(t.cyber_tab_login)}</button>
+          <button type="button" role="tab" id="tab-cyber-setup" aria-selected="${authTab === "setup"}">${esc(t.cyber_tab_setup)}</button>
+        </div>
+
+        ${authTab === "login" ? loginPanelHtml : setupPanelHtml}
+
+        <div class="cyber-progress-wrap" id="cyber-progress" hidden><div class="cyber-progress-bar"></div></div>
+        <div class="cyber-alert is-ok" id="cyber-granted-box" hidden role="status"></div>
+
+        <div class="cyber-footer-meta">
+          <span class="cyber-quota-chip" id="auth-quota-pill">${esc(formatQuota())}</span>
+          <span>OPERATORS: ${userCount}</span>
+        </div>
+
+        <details class="cyber-advanced"${openGhAdv ? " open" : ""}>
+          <summary>${esc(t.github_adv_title)}</summary>
+          ${hasUsers ? `
+            <div class="cyber-reset-box">
+              <span>${esc(t.cyber_reset_lbl)}</span>
+              <button type="button" class="cyber-reset-btn" id="btn-reset-auth">${esc(t.cyber_reset_btn)}</button>
+            </div>` : ""}
+          ${hasVault ? ghUnlockHtml : ghTokenHtml}
+        </details>
+      </div>`;
+
+    const card = $("#cyber-auth-card", modal);
+    const pill = $("#cyber-status-pill", modal);
+    const prog = $("#cyber-progress", modal);
+    const grantedBox = $("#cyber-granted-box", modal);
+
+    const playGrantedSequence = async (sess) => {
+      if (prog) prog.hidden = true;
+      if (card) card.classList.add("is-granted");
+      if (pill) {
+        pill.dataset.state = "granted";
+        pill.textContent = `VERIFIED · ${(sess.role || "admin").toUpperCase()}`;
       }
+      if (grantedBox) {
+        grantedBox.hidden = false;
+        grantedBox.textContent = t.cyber_granted.replace("{u}", sess.username).replace("{role}", (sess.role || "admin").toUpperCase());
+      }
+      updateAdminChrome();
+      await new Promise((r) => setTimeout(r, 340));
+      closeAuthModal();
+      openStudio(true);
+    };
 
-      $("#auth-close", modal).onclick = closeAuthModal;
-      modal.onclick = (e) => { if (e.target === modal) closeAuthModal(); };
-      $("#enter-local-mode", modal).onclick = () => { closeAuthModal(); openStudio(true); };
+    const bindCaps = (inp, warnEl) => {
+      if (!inp || !warnEl) return;
+      const syncCaps = (ev) => {
+        if (typeof ev.getModifierState === "function") warnEl.hidden = !ev.getModifierState("CapsLock");
+      };
+      inp.addEventListener("keydown", syncCaps);
+      inp.addEventListener("keyup", syncCaps);
+      inp.addEventListener("blur", () => { warnEl.hidden = true; });
+    };
+
+    if (siteWaitSec > 0 || ghWaitSec > 0) {
+      lockoutTimer = setInterval(() => {
+        const sRem = Math.ceil(((Sec.getSiteGuardStatus ? Sec.getSiteGuardStatus().lockedMs : 0) || 0) / 1000);
+        const sWarn = $("#cyber-cooldown", modal);
+        if (sWarn) {
+          if (sRem <= 0) {
+            sWarn.remove();
+            if ($("#cyber-user", modal)) $("#cyber-user", modal).disabled = false;
+            if ($("#cyber-pass", modal)) $("#cyber-pass", modal).disabled = false;
+            if ($("#cyber-login-submit", modal)) $("#cyber-login-submit", modal).disabled = false;
+            if (pill) { pill.dataset.state = "ready"; pill.textContent = "AWAITING KEY"; }
+          } else {
+            sWarn.textContent = L().err_locked_out.replace("{s}", sRem);
+            if (pill) pill.textContent = `LOCKDOWN ${sRem}s`;
+          }
+        }
+        const gRem = Math.ceil((Sec.getGuardStatus().lockedMs || 0) / 1000);
+        const gWarn = $("#unlock-cooldown", modal);
+        if (gWarn) {
+          if (gRem <= 0) {
+            gWarn.remove();
+            if ($("#vault-pin", modal)) $("#vault-pin", modal).disabled = false;
+            if ($("#unlock-submit", modal)) $("#unlock-submit", modal).disabled = false;
+          } else {
+            gWarn.textContent = L().err_locked_out.replace("{s}", gRem);
+          }
+        }
+        if (sRem <= 0 && gRem <= 0) stopLockoutTimer();
+      }, 1000);
+    }
+
+    $("#auth-close", modal).onclick = closeAuthModal;
+    modal.onclick = (e) => { if (e.target === modal) closeAuthModal(); };
+    $("#tab-cyber-login", modal).onclick = () => { if (authTab !== "login") { authTab = "login"; renderAuthModal(); } };
+    $("#tab-cyber-setup", modal).onclick = () => { if (authTab !== "setup") { authTab = "setup"; renderAuthModal(); } };
+    if ($("#btn-back-to-login", modal)) {
+      $("#btn-back-to-login", modal).onclick = () => { authTab = "login"; renderAuthModal(); };
+    }
+    if ($("#btn-reset-auth", modal)) {
+      $("#btn-reset-auth", modal).onclick = async () => {
+        if (!confirm(t.cyber_reset_confirm)) return;
+        await Sec.resetSiteAuthVault();
+        authTab = "setup";
+        updateAdminChrome();
+        renderAuthModal();
+        App.toast("✓ Auth Vault Reset");
+      };
+    }
+
+    const loginForm = $("#cyber-login-form", modal);
+    if (loginForm) {
+      const uInp = $("#cyber-user", modal);
+      const pInp = $("#cyber-pass", modal);
+      bindCaps(pInp, $("#cyber-caps-login", modal));
+      uInp.oninput = () => {
+        const val = uInp.value.trim().toLowerCase();
+        if (pill && pill.dataset.state !== "locked") {
+          pill.dataset.state = "ready";
+          pill.textContent = val ? `ID: @${val}` : "AWAITING KEY";
+        }
+      };
+      $("#cyber-toggle-pass", modal).onclick = (e) => {
+        const show = pInp.type === "password";
+        pInp.type = show ? "text" : "password";
+        e.target.textContent = show ? t.hide : t.show;
+      };
+      loginForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const btn = $("#cyber-login-submit", modal);
+        btn.disabled = true;
+        if (pill) { pill.dataset.state = "verifying"; pill.textContent = "VERIFYING..."; }
+        if (prog) prog.hidden = false;
+        try {
+          const sess = await Sec.loginSiteUser(uInp.value, pInp.value, { rememberUser: $("#cyber-rem-user", modal).checked });
+          await playGrantedSequence(sess);
+        } catch (err) {
+          renderAuthModal(mapAuthError(err), { shake: true });
+        }
+      };
+    }
+
+    const setupForm = $("#cyber-setup-form", modal);
+    if (setupForm) {
+      const su = $("#setup-user", modal);
+      const sd = $("#setup-display", modal);
+      const sp1 = $("#setup-pass", modal);
+      const sp2 = $("#setup-pass2", modal);
+      const stWrap = $("#setup-strength", modal);
+      const stTxt = $("#setup-strength-txt", modal);
+      bindCaps(sp1, $("#cyber-caps-setup", modal));
+      bindCaps(sp2, $("#cyber-caps-setup", modal));
+      $("#setup-toggle-pass", modal).onclick = (e) => {
+        const show = sp1.type === "password";
+        sp1.type = show ? "text" : "password";
+        sp2.type = show ? "text" : "password";
+        e.target.textContent = show ? t.hide : t.show;
+      };
+      sp1.oninput = () => {
+        const st = Sec.pinStrength(sp1.value);
+        stWrap.dataset.level = sp1.value ? String(strengthScore(sp1.value)) : "0";
+        stTxt.textContent = sp1.value ? (App.getLang() === "en" ? st.label.en : st.label.th) : "";
+      };
+      setupForm.onsubmit = async (e) => {
+        e.preventDefault();
+        if (sp1.value.length < 8) { renderAuthModal(t.err_pass_short, { shake: true }); return; }
+        if (sp1.value !== sp2.value) { renderAuthModal(t.err_pass_mismatch, { shake: true }); return; }
+        const btn = $("#cyber-setup-submit", modal);
+        btn.disabled = true;
+        if (pill) { pill.dataset.state = "verifying"; pill.textContent = "ENCRYPTING..."; }
+        if (prog) prog.hidden = false;
+        try {
+          const created = await Sec.registerFirstAdmin(su.value, sp1.value, sd.value);
+          await playGrantedSequence(created.session);
+        } catch (err) {
+          renderAuthModal(mapAuthError(err), { shake: true });
+        }
+      };
+    }
+
+    if (hasVault && $("#unlock-form", modal)) {
       $("#switch-to-token", modal).onclick = () => {
         Sec.wipeVault();
         forceTokenSetup = true;
-        renderAuthModal();
+        renderAuthModal("", { openGh: true });
       };
       $("#unlock-form", modal).onsubmit = async (e) => {
         e.preventDefault();
@@ -461,60 +840,10 @@
           await GH.loginWithToken(res.token);
           await afterLoginSuccess();
         } catch (err) {
-          renderAuthModal(mapAuthError(err));
+          renderAuthModal(mapAuthError(err), { openGh: true, shake: true });
         }
       };
-      const focusEl = openAdv ? (waitSec > 0 ? $("#auth-close", modal) : $("#vault-pin", modal)) : $("#enter-local-mode", modal);
-      if (isNew && typeof App.openModal === "function") App.openModal(modal, focusEl);
-    } else {
-      const fineUrl = "https://github.com/settings/personal-access-tokens/new";
-      modal.innerHTML = `
-        <div class="modal-card auth-card">
-          <button type="button" class="modal-close" id="auth-close" aria-label="${esc(t.close)}">✕</button>
-          ${siteBoxHtml}
-          <details class="auth-advanced"${openAdv ? " open" : ""}>
-            <summary>${esc(t.github_adv_title)}</summary>
-            <p class="auth-sub">${esc(t.login_title)} — ${esc(t.login_sub)}</p>
-            <div class="guide-box">
-              <strong>${esc(t.guide_title)}</strong>
-              <ol>${t.guide_steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>
-              <a class="guide-link" href="${fineUrl}" target="_blank" rel="noopener">${esc(t.create_token)}</a>
-            </div>
-            ${errorMsg ? `<div class="adm-error" role="alert">${esc(errorMsg)}</div>` : ""}
-            <form id="token-form" autocomplete="off">
-              <div class="adm-field">
-                <label for="gh-token">${esc(t.token_label)}</label>
-                <div class="input-row">
-                  <input class="adm-input" type="password" id="gh-token" placeholder="${esc(t.token_ph)}" required autocomplete="off" spellcheck="false" />
-                  <button type="button" class="btn btn-ghost btn-sm" id="toggle-tok">${esc(t.show)}</button>
-                </div>
-              </div>
-              <label class="adm-check">
-                <input type="checkbox" id="save-vault" ${canCrypto ? "checked" : "disabled"} />
-                <span>${esc(t.remember_vault)}<br><small>${esc(t.session_only_note)}</small></span>
-              </label>
-              <div id="pin-wrap">
-                <div class="adm-field">
-                  <label for="setup-pin">${esc(t.pin_label)}</label>
-                  <input class="adm-input" type="password" id="setup-pin" minlength="8" autocomplete="new-password" />
-                  <div class="strength-bar"><span id="pin-meter"></span></div>
-                  <span class="strength-label" id="pin-meter-label"></span>
-                </div>
-                <div class="adm-field">
-                  <label for="setup-pin2">${esc(t.pin_confirm)}</label>
-                  <input class="adm-input" type="password" id="setup-pin2" minlength="8" autocomplete="new-password" />
-                </div>
-              </div>
-              <div class="auth-actions">
-                <button type="submit" class="btn btn-primary" id="token-submit">${esc(t.login_btn)}</button>
-              </div>
-            </form>
-          </details>
-        </div>`;
-
-      $("#auth-close", modal).onclick = closeAuthModal;
-      modal.onclick = (e) => { if (e.target === modal) closeAuthModal(); };
-      $("#enter-local-mode", modal).onclick = () => { closeAuthModal(); openStudio(true); };
+    } else if ($("#token-form", modal)) {
       $("#toggle-tok", modal).onclick = (e) => {
         const inp = $("#gh-token", modal);
         const show = inp.type === "password";
@@ -529,12 +858,9 @@
 
       $("#setup-pin", modal).oninput = (e) => {
         const st = Sec.pinStrength(e.target.value);
-        const bar = $("#pin-meter", modal);
+        const bar = $("#pin-strength", modal);
         const lbl = $("#pin-meter-label", modal);
-        const widths = ["20%", "45%", "75%", "100%"];
-        const colors = ["hsl(0 75% 60%)", "hsl(38 90% 58%)", "hsl(160 55% 48%)", "hsl(145 65% 42%)"];
-        bar.style.width = e.target.value ? widths[st.level] : "0";
-        bar.style.backgroundColor = colors[st.level];
+        bar.dataset.level = e.target.value ? String(strengthScore(e.target.value)) : "0";
         lbl.textContent = e.target.value ? (App.getLang() === "en" ? st.label.en : st.label.th) : "";
       };
 
@@ -545,8 +871,8 @@
         const pin1 = $("#setup-pin", modal).value;
         const pin2 = $("#setup-pin2", modal).value;
         if (save) {
-          if (pin1.length < 8) { renderAuthModal(t.err_pin_short); return; }
-          if (pin1 !== pin2) { renderAuthModal(t.err_pin_mismatch); return; }
+          if (pin1.length < 8) { renderAuthModal(t.err_pin_short, { openGh: true, shake: true }); return; }
+          if (pin1 !== pin2) { renderAuthModal(t.err_pin_mismatch, { openGh: true, shake: true }); return; }
         }
         const btn = $("#token-submit", modal);
         btn.disabled = true;
@@ -555,12 +881,15 @@
           if (save) await Sec.saveEncryptedVault(tok, pin1, sess);
           await afterLoginSuccess();
         } catch (err) {
-          renderAuthModal(mapAuthError(err));
+          renderAuthModal(mapAuthError(err), { openGh: true, shake: true });
         }
       };
-      const focusEl = openAdv ? $("#gh-token", modal) : $("#enter-local-mode", modal);
-      if (isNew && typeof App.openModal === "function") App.openModal(modal, focusEl);
     }
+
+    const focusTarget = authTab === "setup"
+      ? ($("#setup-user", modal) || $("#btn-back-to-login", modal))
+      : (siteWaitSec > 0 ? $("#auth-close", modal) : (lastUser ? $("#cyber-pass", modal) : $("#cyber-user", modal)));
+    if (isNew && typeof App.openModal === "function") App.openModal(modal, focusTarget);
   }
 
   async function afterLoginSuccess() {
@@ -591,10 +920,10 @@
 
   /* ---------- Studio Drawer ---------- */
   function openStudio(asLocal = false) {
-    if (asLocal && !GH.isAuthenticated()) {
-      localMode = true;
-    } else if (GH.isAuthenticated()) {
+    if (GH.isAuthenticated()) {
       localMode = false;
+    } else if (Sec.isSiteAuthed && Sec.isSiteAuthed()) {
+      localMode = true;
     } else {
       openAuthModal();
       return;
@@ -605,7 +934,7 @@
       baselineJson = JSON.stringify(draft);
     }
     studioOpen = true;
-    document.body.classList.add("is-editing");
+    updateAdminChrome();
     renderStudio();
   }
 
@@ -1224,8 +1553,12 @@
     const t = L();
     const lang = App.getLang();
     const sess = GH.getSessionInfo();
+    const siteSess = activeSiteSess();
     const posture = Sec.getPosture(sess);
-    const idleMins = GH.getIdleMinutes();
+    const idleMins = localMode && Sec.getSiteIdleMinutes ? Sec.getSiteIdleMinutes() : GH.getIdleMinutes();
+    const canAdmin = isAdminRole();
+    const users = Sec.listSiteUsers ? Sec.listSiteUsers() : [];
+    const audits = Sec.getAuthAuditLog ? Sec.getAuthAuditLog() : [];
     let expiryWarn = "";
     if (sess?.expiry) {
       const expTime = Date.parse(sess.expiry);
@@ -1234,6 +1567,12 @@
         expiryWarn = `<div class="adm-warn">⚠️ ${biTxt(`GitHub Token จะหมดอายุใน ${Math.max(0, daysLeft)} วัน (${sess.expiry})`, `GitHub Token expires in ${Math.max(0, daysLeft)} day(s) (${sess.expiry})`)}</div>`;
       }
     }
+
+    const auditBadgeCls = (tp) => {
+      if (/SUCCESS|CREATED|ADDED|CHANGED/.test(tp)) return "is-ok";
+      if (/FAILED|LOCKOUT|REMOVED/.test(tp)) return "is-bad";
+      return "is-warn";
+    };
 
     return `
       ${expiryWarn}
@@ -1270,7 +1609,7 @@
         <div class="adm-grid-2">
           <div class="adm-field">
             <label>${biTxt("ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน (Auto-Lock)", "Auto-Lock Idle Timeout")}</label>
-            <select class="adm-select" id="idle-select">
+            <select class="adm-select" id="idle-select" ${isViewerRole() ? "disabled" : ""}>
               ${[5, 15, 30, 60].map((m) => `<option value="${m}" ${idleMins === m ? "selected" : ""}>${m} ${biTxt("นาที", "min")}</option>`).join("")}
             </select>
           </div>
@@ -1278,13 +1617,103 @@
             <label>${biTxt("จัดการเซสชัน", "Session Controls")}</label>
             <div class="auth-actions">
               ${localMode
-                ? `<button type="button" class="btn btn-primary btn-sm" id="sec-gh-btn">${esc(t.sync_github_btn)}</button>
-                   <button type="button" class="btn btn-danger btn-sm" id="sec-local-reset">${esc(t.local_reset)}</button>`
+                ? `<button type="button" class="btn btn-ghost btn-sm" id="sec-site-lock-btn">🔒 ${esc(t.lock_now)}</button>
+                   ${canAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="sec-gh-btn">${esc(t.sync_github_btn)}</button>
+                   <button type="button" class="btn btn-danger btn-sm" id="sec-local-reset">${esc(t.local_reset)}</button>` : ""}`
                 : `<button type="button" class="btn btn-ghost btn-sm" id="sec-lock-btn">${esc(t.lock_now)}</button>
                    <button type="button" class="btn btn-danger btn-sm" id="sec-wipe-btn">${esc(t.sign_out)}</button>`}
             </div>
           </div>
         </div>
+      </div>
+
+      ${siteSess ? `
+      <h3 class="adm-section-title">${biTxt(`เปลี่ยนรหัสผ่านบัญชี (@${siteSess.username})`, `Change Password (@${siteSess.username})`)}</h3>
+      <form class="adm-card" id="form-change-site-pwd" autocomplete="off">
+        <div class="adm-field">
+          <label for="site-pwd-cur">${biTxt("รหัสผ่านปัจจุบัน", "Current Password")}</label>
+          <input class="adm-input" type="password" id="site-pwd-cur" required autocomplete="current-password" />
+        </div>
+        <div class="adm-grid-2">
+          <div class="adm-field">
+            <label for="site-pwd-new">${biTxt("รหัสผ่านใหม่ (8+ ตัว)", "New Password (8+ chars)")}</label>
+            <input class="adm-input" type="password" id="site-pwd-new" minlength="8" required autocomplete="new-password" />
+            <div class="cyber-strength" id="site-pwd-strength" data-level="0">
+              <div class="cyber-segs"><span class="cyber-seg"></span><span class="cyber-seg"></span><span class="cyber-seg"></span><span class="cyber-seg"></span></div>
+              <span class="cyber-strength-txt" id="site-pwd-strength-txt"></span>
+            </div>
+          </div>
+          <div class="adm-field">
+            <label for="site-pwd-new2">${biTxt("ยืนยันรหัสผ่านใหม่", "Confirm New Password")}</label>
+            <input class="adm-input" type="password" id="site-pwd-new2" minlength="8" required autocomplete="new-password" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">${biTxt("🔐 อัปเดตรหัสผ่าน", "🔐 Update Password")}</button>
+      </form>` : ""}
+
+      ${users.length ? `
+      <h3 class="adm-section-title">
+        ${biTxt("จัดการบัญชีผู้ใช้และสิทธิ์ (RBAC Operators)", "Operator Accounts & Roles (RBAC)")}
+        ${!canAdmin ? `<small>${esc(t.admin_only_note)}</small>` : ""}
+      </h3>
+      <div class="posture-list">
+        ${users.map((u) => `
+          <div class="user-row">
+            <div class="user-row-meta">
+              <strong>@${esc(u.username)}</strong>
+              <span class="role-pill is-${esc(u.role)}">${esc(u.role)}</span>
+              <span class="user-row-sub">${esc(u.displayName !== u.username ? u.displayName : "")}${u.lastLoginAt ? ` · ${esc(new Date(u.lastLoginAt).toLocaleString(lang === "th" ? "th-TH" : "en-US"))}` : ""}</span>
+            </div>
+            ${canAdmin ? `
+              <div class="user-row-acts">
+                <select class="adm-select" data-role-user="${esc(u.username)}" aria-label="Role for ${esc(u.username)}">
+                  ${["admin", "editor", "viewer"].map((r) => `<option value="${r}" ${u.role === r ? "selected" : ""}>${r.toUpperCase()}</option>`).join("")}
+                </select>
+                <button type="button" class="adm-icon-sm del" data-del-user="${esc(u.username)}" ${u.username === siteSess?.username ? "disabled" : ""} title="${esc(t.remove)}" aria-label="${esc(t.remove)}">🗑</button>
+              </div>` : ""}
+          </div>`).join("")}
+      </div>
+      ${canAdmin && siteSess ? `
+      <form class="adm-card" id="form-add-user" autocomplete="off">
+        <div class="adm-card-head"><span>${biTxt("➕ เพิ่มบัญชีผู้ใช้งานใหม่", "➕ Add Operator Account")}</span></div>
+        <div class="adm-grid-2">
+          <div class="adm-field">
+            <label for="add-usr-name">${esc(t.user_label)}</label>
+            <input class="adm-input" type="text" id="add-usr-name" minlength="3" maxlength="32" pattern="[a-zA-Z0-9._\\-]{3,32}" required placeholder="editor01" />
+          </div>
+          <div class="adm-field">
+            <label for="add-usr-disp">${esc(t.display_label)}</label>
+            <input class="adm-input" type="text" id="add-usr-disp" maxlength="48" placeholder="Team Editor" />
+          </div>
+          <div class="adm-field">
+            <label for="add-usr-role">${biTxt("ระดับสิทธิ์ (Role)", "Role")}</label>
+            <select class="adm-select" id="add-usr-role">
+              <option value="editor">EDITOR (${biTxt("แก้ไขและอัปโหลดรูปได้", "Edit & Upload")})</option>
+              <option value="viewer">VIEWER (${biTxt("ดูข้อมูลอย่างเดียว", "Read-Only")})</option>
+              <option value="admin">ADMIN (${biTxt("สิทธิ์ผู้ดูแลเต็มรูปแบบ", "Full Admin")})</option>
+            </select>
+          </div>
+          <div class="adm-field">
+            <label for="add-usr-pass">${esc(t.pass_label)}</label>
+            <input class="adm-input" type="password" id="add-usr-pass" minlength="8" required autocomplete="new-password" placeholder="••••••••" />
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm" id="btn-add-user">${biTxt("+ สร้างบัญชีผู้ใช้", "+ Create Account")}</button>
+      </form>` : ""}` : ""}
+
+      <h3 class="adm-section-title">${biTxt("บันทึกกิจกรรมความปลอดภัย (Security Audit Log)", "Security Audit Log")}</h3>
+      <div class="audit-list">
+        ${audits.length
+          ? audits.slice(0, 20).map((a) => `
+            <div class="audit-item">
+              <div class="audit-left">
+                <span class="audit-type ${auditBadgeCls(a.type)}">${esc(a.type)}</span>
+                ${a.user ? `<strong>@${esc(a.user)}</strong>` : ""}
+                <span>${esc(a.detail)}</span>
+              </div>
+              <span class="audit-ts">${esc(new Date(a.ts).toLocaleString(lang === "th" ? "th-TH" : "en-US"))}</span>
+            </div>`).join("")
+          : `<div class="audit-item"><span>${biTxt("ยังไม่มีบันทึกเหตุการณ์", "No security events logged yet")}</span></div>`}
       </div>
 
       ${!localMode ? `
@@ -1319,10 +1748,11 @@
       <h3 class="adm-section-title">${biTxt("สำรอง / นำเข้าข้อมูล JSON", "Backup & Restore (.json)")}</h3>
       <div class="auth-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="btn-export-json">${esc(t.export_json)}</button>
+        ${!isViewerRole() ? `
         <label class="btn btn-ghost btn-sm">
           ${esc(t.import_json)}
           <input type="file" accept="application/json,.json" hidden id="inp-import-json" />
-        </label>
+        </label>` : ""}
       </div>
     `;
   }
@@ -1378,6 +1808,9 @@
     }
     const t = L();
     const s = GH.getSessionInfo();
+    const siteSess = activeSiteSess();
+    const viewer = isViewerRole();
+    const canAdmin = isAdminRole();
     const tabs = [
       ["general", t.tab_general],
       ["about", t.tab_about],
@@ -1393,13 +1826,16 @@
             ${s?.avatarUrl ? `<img src="${esc(Sec.safeImgUrl(s.avatarUrl))}" alt="${esc(s.login)}" />` : ""}
             <div>
               <strong>${esc(t.studio_title)}</strong>
-              <span>${localMode ? esc(t.local_banner) : `@${esc(s?.login || CFG.owner)} · ${esc(CFG.owner)}/${esc(CFG.repo)}`}</span>
+              <span>${localMode && siteSess
+                ? `@${esc(siteSess.username)} <span class="role-pill is-${esc(siteSess.role)}">${esc(siteSess.role)}</span>`
+                : (localMode ? esc(t.local_banner) : `@${esc(s?.login || CFG.owner)} · ${esc(CFG.owner)}/${esc(CFG.repo)}`)}</span>
             </div>
           </div>
           <div class="studio-head-actions">
             <span class="quota-pill" id="studio-quota">${esc(formatQuota())}</span>
             ${localMode
-              ? `<button type="button" class="btn btn-ghost btn-sm" id="studio-gh-login">GitHub ↗</button>`
+              ? `<button type="button" class="btn btn-ghost btn-sm" id="studio-site-lock">🔒 ${esc(t.lock_now)}</button>
+                 ${canAdmin ? `<button type="button" class="btn btn-ghost btn-sm" id="studio-gh-login">GitHub ↗</button>` : ""}`
               : `<button type="button" class="btn btn-ghost btn-sm" id="studio-lock">${esc(t.lock_now)}</button>`}
             <button type="button" class="modal-close" id="studio-close" aria-label="${esc(t.close)}">✕</button>
           </div>
@@ -1410,26 +1846,32 @@
         <div id="studio-write-alert" hidden></div>
         <div class="studio-body" id="studio-body"></div>
         <footer class="studio-foot">
-          <span class="dirty-badge" id="studio-dirty">${esc(isDirty() ? t.dirty : (localMode ? t.local_banner : t.synced))}</span>
+          <span class="dirty-badge" id="studio-dirty">${esc(viewer ? "VIEWER (READ-ONLY)" : (isDirty() ? t.dirty : (localMode ? t.local_banner : t.synced)))}</span>
           <div class="studio-foot-actions">
             ${!localMode ? `<input class="adm-input" type="text" id="commit-msg" placeholder="${esc(t.commit_ph)}" />` : ""}
-            <button type="button" class="btn btn-ghost btn-sm" id="studio-discard">${esc(localMode ? t.local_reset : t.discard)}</button>
-            <button type="button" class="btn btn-primary btn-sm" id="studio-publish">${esc(localMode ? t.local_save : t.publish)}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="studio-discard" ${localMode && !canAdmin ? "disabled" : ""}>${esc(localMode ? t.local_reset : t.discard)}</button>
+            <button type="button" class="btn btn-primary btn-sm" id="studio-publish" ${viewer ? "disabled" : ""}>${esc(localMode ? t.local_save : t.publish)}</button>
           </div>
         </footer>
       </div>`;
 
     if (isNew && typeof App.openModal === "function") App.openModal(backdrop, $(".studio-tabs button", backdrop));
+    if (Sec.touchSiteActivity) {
+      backdrop.onpointerdown = () => Sec.touchSiteActivity();
+      backdrop.onkeydown = () => Sec.touchSiteActivity();
+    }
     backdrop.onclick = (e) => { if (e.target === backdrop) closeStudio(); };
     $("#studio-close", backdrop).onclick = closeStudio;
     if ($("#studio-lock", backdrop)) $("#studio-lock", backdrop).onclick = () => { GH.lockSession("manual"); closeStudio(); };
-    if ($("#studio-gh-login", backdrop)) $("#studio-gh-login", backdrop).onclick = () => { closeStudio(); authOpen = true; forceTokenSetup = false; renderAuthModal(); };
+    if ($("#studio-site-lock", backdrop)) $("#studio-site-lock", backdrop).onclick = () => { Sec.logoutSiteUser && Sec.logoutSiteUser("manual"); closeStudio(); App.toast("🔒"); };
+    if ($("#studio-gh-login", backdrop)) $("#studio-gh-login", backdrop).onclick = () => { closeStudio(); authOpen = true; forceTokenSetup = false; renderAuthModal("", { openGh: true }); };
     $$(".studio-tabs button", backdrop).forEach((b) => {
       b.onclick = () => { activeTab = b.dataset.tab; $$(".studio-tabs button", backdrop).forEach((x) => x.setAttribute("aria-selected", String(x === b))); renderTabBody(); };
     });
 
     $("#studio-discard", backdrop).onclick = async () => {
       if (localMode) {
+        if (!isAdminRole()) { App.toast(t.err_forbidden_role); return; }
         const mStats = Sec.getMediaStats ? Sec.getMediaStats() : { count: 0 };
         const dirtyNow = (Sec.hasLocalProfile && Sec.hasLocalProfile()) || isDirty() || (mStats.count || 0) > 0;
         if (dirtyNow && !confirm(t.confirm_reset_site)) return;
@@ -1465,6 +1907,11 @@
     else if (activeTab === "work") body.innerHTML = renderTabWork();
     else if (activeTab === "portfolio") body.innerHTML = renderTabPortfolio();
     else body.innerHTML = renderTabSecurity();
+    if (isViewerRole() && activeTab !== "security") {
+      body.insertAdjacentHTML("afterbegin", `<div class="viewer-notice">${esc(L().viewer_ro)}</div>`);
+      $$("input, textarea, select, button", body).forEach((el) => { el.disabled = true; });
+      return;
+    }
     bindBodyEvents(body);
   }
 
@@ -1889,11 +2336,15 @@
     }
 
     const secGh = $("#sec-gh-btn", body);
-    if (secGh) secGh.onclick = () => { closeStudio(); authOpen = true; forceTokenSetup = false; renderAuthModal(); };
+    if (secGh) secGh.onclick = () => { closeStudio(); authOpen = true; forceTokenSetup = false; renderAuthModal("", { openGh: true }); };
+
+    const secSiteLock = $("#sec-site-lock-btn", body);
+    if (secSiteLock) secSiteLock.onclick = () => { Sec.logoutSiteUser && Sec.logoutSiteUser("manual"); closeStudio(); App.toast("🔒"); };
 
     const secLocalReset = $("#sec-local-reset", body);
     if (secLocalReset) secLocalReset.onclick = async () => {
       const t = L();
+      if (!isAdminRole()) { App.toast(t.err_forbidden_role); return; }
       const mStats = Sec.getMediaStats ? Sec.getMediaStats() : { count: 0 };
       const dirtyNow = (Sec.hasLocalProfile && Sec.hasLocalProfile()) || isDirty() || (mStats.count || 0) > 0;
       if (dirtyNow && !confirm(t.confirm_reset_site)) return;
@@ -1909,13 +2360,96 @@
     };
 
     const idleSel = $("#idle-select", body);
-    if (idleSel) idleSel.onchange = () => { GH.setIdleMinutes(idleSel.value); App.toast("✓"); };
+    if (idleSel) {
+      idleSel.onchange = () => {
+        GH.setIdleMinutes(idleSel.value);
+        if (Sec.setSiteIdleMinutes) Sec.setSiteIdleMinutes(idleSel.value);
+        App.toast("✓");
+      };
+    }
 
     const secLock = $("#sec-lock-btn", body);
     if (secLock) secLock.onclick = () => { GH.lockSession("manual"); closeStudio(); };
 
     const secWipe = $("#sec-wipe-btn", body);
     if (secWipe) secWipe.onclick = () => { GH.signOutAndWipe(); closeStudio(); App.toast("✓"); };
+
+    const pwdForm = $("#form-change-site-pwd", body);
+    if (pwdForm) {
+      const np1 = $("#site-pwd-new", body);
+      const npMeter = $("#site-pwd-strength", body);
+      const npTxt = $("#site-pwd-strength-txt", body);
+      if (np1 && npMeter && npTxt) {
+        np1.oninput = () => {
+          const st = Sec.pinStrength(np1.value);
+          npMeter.dataset.level = np1.value ? String(strengthScore(np1.value)) : "0";
+          npTxt.textContent = np1.value ? (App.getLang() === "en" ? st.label.en : st.label.th) : "";
+        };
+      }
+      pwdForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const cur = $("#site-pwd-cur", body).value;
+        const p1 = np1.value;
+        const p2 = $("#site-pwd-new2", body).value;
+        if (p1.length < 8) { App.toast(L().err_pass_short); return; }
+        if (p1 !== p2) { App.toast(L().err_pass_mismatch); return; }
+        try {
+          await Sec.changeSitePassword(cur, p1);
+          pwdForm.reset();
+          if (npMeter) npMeter.dataset.level = "0";
+          if (npTxt) npTxt.textContent = "";
+          renderTabBody();
+          App.toast(biTxt("✓ เปลี่ยนรหัสผ่านสำเร็จ (PBKDF2-SHA256)", "✓ Password updated cleanly"));
+        } catch (err) {
+          App.toast(mapAuthError(err));
+        }
+      };
+    }
+
+    const addUserForm = $("#form-add-user", body);
+    if (addUserForm) {
+      addUserForm.onsubmit = async (e) => {
+        e.preventDefault();
+        const u = $("#add-usr-name", body).value;
+        const disp = $("#add-usr-disp", body).value;
+        const role = $("#add-usr-role", body).value;
+        const p = $("#add-usr-pass", body).value;
+        try {
+          await Sec.createSiteUser({ username: u, displayName: disp, role, password: p });
+          renderTabBody();
+          App.toast(`✓ ${biTxt("เพิ่มผู้ใช้", "Added user")} @${u.trim().toLowerCase()}`);
+        } catch (err) {
+          App.toast(mapAuthError(err));
+        }
+      };
+    }
+
+    $$("[data-role-user]", body).forEach((sel) => {
+      sel.onchange = async () => {
+        try {
+          await Sec.updateSiteUserRole(sel.dataset.roleUser, sel.value);
+          renderStudio();
+          App.toast("✓ Role updated");
+        } catch (err) {
+          App.toast(mapAuthError(err));
+          renderTabBody();
+        }
+      };
+    });
+
+    $$("[data-del-user]", body).forEach((btn) => {
+      btn.onclick = async () => {
+        const u = btn.dataset.delUser;
+        if (!confirm(biTxt(`ต้องการลบบัญชี @${u} ใช่หรือไม่?`, `Delete user @${u}?`))) return;
+        try {
+          await Sec.deleteSiteUser(u);
+          renderTabBody();
+          App.toast(`✓ ${biTxt("ลบบัญชีแล้ว", "Deleted")} @${u}`);
+        } catch (err) {
+          App.toast(mapAuthError(err));
+        }
+      };
+    });
 
     const pinForm = $("#change-pin-form", body);
     if (pinForm) {
@@ -2041,6 +2575,7 @@
   async function handlePublish() {
     const t = L();
     if (localMode) {
+      if (isViewerRole()) { App.toast(t.err_forbidden_role); return; }
       const btn = $("#studio-publish");
       if (btn) btn.disabled = true;
       try {
@@ -2150,7 +2685,7 @@
     const reqSec = e.detail?.sec || "";
     activeTab = reqTab;
     if (GH.isAuthenticated()) openStudio(false);
-    else if ((Sec.hasLocalProfile && Sec.hasLocalProfile()) || localMode) openStudio(true);
+    else if (Sec.isSiteAuthed && Sec.isSiteAuthed()) openStudio(true);
     else { openAuthModal(); return; }
     if (reqSec) {
       requestAnimationFrame(() => {
@@ -2179,6 +2714,16 @@
       if (ev.reason === "idle") App.toast(L().locked_idle);
     }
   });
+
+  if (Sec.onSiteSessionChange) {
+    Sec.onSiteSessionChange((ev) => {
+      updateAdminChrome();
+      if (ev.type === "locked" && !GH.isAuthenticated()) {
+        closeStudio();
+        if (ev.reason === "idle") App.toast(L().locked_idle);
+      }
+    });
+  }
 
   window.addEventListener("profile:lang", () => {
     updateAdminChrome();

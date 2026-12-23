@@ -11,6 +11,14 @@
   const VAULT_KEY = "proflies_vault_v1";
   const GUARD_KEY = "proflies_vault_guard_v1";
   const DRAFT_KEY = "proflies_draft_v1";
+  const AUTH_USERS_KEY = "proflies_auth_users_v1";
+  const AUTH_SESSION_KEY = "proflies_auth_session_v1";
+  const AUTH_GUARD_KEY = "proflies_site_auth_guard_v1";
+  const AUTH_AUDIT_KEY = "proflies_auth_audit_v1";
+  const AUTH_IDLE_KEY = "proflies_site_idle_mins_v1";
+  const LAST_USER_KEY = "proflies_last_user_v1";
+  const USER_RE = /^[a-z0-9._-]{3,32}$/;
+  const ALLOWED_ROLES = new Set(["admin", "editor", "viewer"]);
   const PBKDF2_ITERS = 310000;
   const MAX_FAILS_WIPE = 8;
 
@@ -436,7 +444,10 @@
         recomputeMediaStats();
 
         const txK = db.transaction("kv", "readonly");
-        let savedProf = await idbReq(txK.objectStore("kv").get("profile"));
+        const kvStore = txK.objectStore("kv");
+        let savedProf = await idbReq(kvStore.get("profile"));
+        const idbUsers = await idbReq(kvStore.get("auth_users"));
+        const idbAudit = await idbReq(kvStore.get("auth_audit"));
         if (!savedProf) {
           const legacy = loadLocalProfile();
           if (legacy) {
@@ -446,6 +457,16 @@
               await idbReq(txW.objectStore("kv").put(legacy, "profile"));
             } catch (e) {}
           }
+        }
+        if (Array.isArray(idbUsers) && idbUsers.length) {
+          try {
+            if (!localStorage.getItem(AUTH_USERS_KEY)) localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(idbUsers));
+          } catch (e) {}
+        }
+        if (Array.isArray(idbAudit) && idbAudit.length) {
+          try {
+            if (!localStorage.getItem(AUTH_AUDIT_KEY)) localStorage.setItem(AUTH_AUDIT_KEY, JSON.stringify(idbAudit));
+          } catch (e) {}
         }
         localOverrideActive = Boolean(savedProf);
         try {
@@ -757,10 +778,447 @@
     }
   }
 
+  /* ---------- Web Crypto Operator Auth, RBAC & Audit Log ---------- */
+  const DUMMY_AUTH_SALT = new Uint8Array([17, 94, 42, 181, 63, 19, 128, 77, 205, 11, 84, 152, 31, 219, 99, 6]);
+  const sessionListeners = new Set();
+  let idleTimerId = null;
+  let lastTouchTs = 0;
+
+  const normalizeUsername = (u) => String(u ?? "").trim().toLowerCase();
+
+  function timingSafeEqual(a, b) {
+    if (!(a instanceof Uint8Array) || !(b instanceof Uint8Array) || a.length !== b.length) return false;
+    let diff = 0;
+    for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+    return diff === 0;
+  }
+
+  async function derivePasswordBits(password, saltBytes, iters = PBKDF2_ITERS) {
+    const enc = new TextEncoder();
+    const baseKey = await crypto.subtle.importKey("raw", enc.encode(String(password ?? "")), "PBKDF2", false, ["deriveBits"]);
+    const buf = await crypto.subtle.deriveBits(
+      { name: "PBKDF2", salt: saltBytes, iterations: iters, hash: "SHA-256" },
+      baseKey,
+      256
+    );
+    return new Uint8Array(buf);
+  }
+
+  async function mirrorKv(key, value) {
+    const db = await openSiteDb();
+    if (!db) return;
+    try {
+      const tx = db.transaction("kv", "readwrite");
+      if (value === null) await idbReq(tx.objectStore("kv").delete(key));
+      else await idbReq(tx.objectStore("kv").put(value, key));
+    } catch (e) {}
+  }
+
+  function sanitizeUserRec(u) {
+    const username = normalizeUsername(u?.username);
+    if (!USER_RE.test(username) || !u?.salt || !u?.hash) return null;
+    const role = ALLOWED_ROLES.has(u.role) ? u.role : "editor";
+    return {
+      username,
+      displayName: str(u.displayName || username, 48) || username,
+      role,
+      kdf: "PBKDF2-SHA256",
+      iters: Number(u.iters) >= 100000 ? Number(u.iters) : PBKDF2_ITERS,
+      salt: String(u.salt),
+      hash: String(u.hash),
+      createdAt: str(u.createdAt || new Date().toISOString(), 40),
+      updatedAt: str(u.updatedAt || new Date().toISOString(), 40),
+      lastLoginAt: str(u.lastLoginAt || "", 40),
+    };
+  }
+
+  function readAuthUsers() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(AUTH_USERS_KEY) || "[]");
+      if (!Array.isArray(raw)) return [];
+      return raw.map(sanitizeUserRec).filter(Boolean);
+    } catch (e) { return []; }
+  }
+
+  async function writeAuthUsers(users) {
+    const clean = (Array.isArray(users) ? users : []).map(sanitizeUserRec).filter(Boolean);
+    try { localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(clean)); } catch (e) {}
+    await mirrorKv("auth_users", clean);
+    return clean;
+  }
+
+  function getAuthAuditLog() {
+    try {
+      const list = JSON.parse(localStorage.getItem(AUTH_AUDIT_KEY) || "[]");
+      return Array.isArray(list) ? list : [];
+    } catch (e) { return []; }
+  }
+
+  async function appendAuthAudit(type, detail = "", user = "") {
+    const entry = {
+      id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
+      ts: new Date().toISOString(),
+      type: str(type, 32),
+      user: str(normalizeUsername(user), 32),
+      detail: str(detail, 140),
+    };
+    const next = [entry, ...getAuthAuditLog()].slice(0, 40);
+    try { localStorage.setItem(AUTH_AUDIT_KEY, JSON.stringify(next)); } catch (e) {}
+    await mirrorKv("auth_audit", next);
+    return next;
+  }
+
+  function getSiteIdleMinutes() {
+    try {
+      const n = parseInt(localStorage.getItem(AUTH_IDLE_KEY) || "15", 10);
+      return Number.isFinite(n) ? Math.max(5, Math.min(120, n)) : 15;
+    } catch (e) { return 15; }
+  }
+
+  function setSiteIdleMinutes(mins) {
+    const n = Math.max(5, Math.min(120, parseInt(mins, 10) || 15));
+    try { localStorage.setItem(AUTH_IDLE_KEY, String(n)); } catch (e) {}
+    return n;
+  }
+
+  function getLastSiteUser() {
+    try { return normalizeUsername(localStorage.getItem(LAST_USER_KEY) || ""); } catch (e) { return ""; }
+  }
+
+  function setLastSiteUser(username) {
+    try {
+      const clean = normalizeUsername(username);
+      if (clean && USER_RE.test(clean)) localStorage.setItem(LAST_USER_KEY, clean);
+      else localStorage.removeItem(LAST_USER_KEY);
+    } catch (e) {}
+  }
+
+  function getSiteGuardStatus() {
+    try {
+      const g = JSON.parse(localStorage.getItem(AUTH_GUARD_KEY) || "null") || { fails: 0, lockUntil: 0 };
+      const now = Date.now();
+      return { fails: g.fails || 0, lockUntil: g.lockUntil || 0, lockedMs: Math.max(0, (g.lockUntil || 0) - now) };
+    } catch (e) { return { fails: 0, lockUntil: 0, lockedMs: 0 }; }
+  }
+
+  function resetSiteGuard() {
+    try { localStorage.removeItem(AUTH_GUARD_KEY); } catch (e) {}
+  }
+
+  function recordSiteFailure() {
+    const g = getSiteGuardStatus();
+    const fails = g.fails + 1;
+    let lockMs = 0;
+    if (fails >= 5) lockMs = 120000;
+    else if (fails >= 3) lockMs = 30000;
+    const lockUntil = lockMs ? Date.now() + lockMs : 0;
+    try { localStorage.setItem(AUTH_GUARD_KEY, JSON.stringify({ fails, lockUntil })); } catch (e) {}
+    return { fails, lockedMs: lockMs };
+  }
+
+  function notifySiteSession(ev) {
+    sessionListeners.forEach((fn) => {
+      try { fn(ev); } catch (e) {}
+    });
+  }
+
+  function onSiteSessionChange(fn) {
+    if (typeof fn === "function") sessionListeners.add(fn);
+    return () => sessionListeners.delete(fn);
+  }
+
+  function startIdleWatcher() {
+    if (idleTimerId) clearInterval(idleTimerId);
+    idleTimerId = setInterval(() => {
+      getSiteSession();
+    }, 15000);
+  }
+
+  function stopIdleWatcher() {
+    if (idleTimerId) {
+      clearInterval(idleTimerId);
+      idleTimerId = null;
+    }
+  }
+
+  function createSiteSession(user) {
+    const rand = hasCrypto() ? b64Encode(crypto.getRandomValues(new Uint8Array(18))) : String(Date.now());
+    const now = Date.now();
+    const sess = {
+      username: user.username,
+      displayName: user.displayName,
+      role: user.role,
+      token: rand,
+      issuedAt: now,
+      lastActive: now,
+    };
+    try { sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(sess)); } catch (e) {}
+    startIdleWatcher();
+    notifySiteSession({ type: "unlocked", reason: "login", session: { username: sess.username, displayName: sess.displayName, role: sess.role, issuedAt: sess.issuedAt } });
+    return { username: sess.username, displayName: sess.displayName, role: sess.role, issuedAt: sess.issuedAt };
+  }
+
+  function getSiteSession() {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY) || "null");
+      if (!raw || !raw.username) return null;
+      const idleMs = getSiteIdleMinutes() * 60000;
+      if (Date.now() - (raw.lastActive || raw.issuedAt || 0) > idleMs) {
+        logoutSiteUser("idle");
+        return null;
+      }
+      const userExists = readAuthUsers().some((u) => u.username === raw.username);
+      if (!userExists) {
+        logoutSiteUser("revoked");
+        return null;
+      }
+      return {
+        username: raw.username,
+        displayName: raw.displayName || raw.username,
+        role: ALLOWED_ROLES.has(raw.role) ? raw.role : "editor",
+        issuedAt: raw.issuedAt || Date.now(),
+        lastActive: raw.lastActive || Date.now(),
+      };
+    } catch (e) { return null; }
+  }
+
+  function isSiteAuthed() {
+    return Boolean(getSiteSession());
+  }
+
+  function touchSiteActivity() {
+    const now = Date.now();
+    if (now - lastTouchTs < 1500) return;
+    lastTouchTs = now;
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY) || "null");
+      if (!raw || !raw.username) return;
+      raw.lastActive = now;
+      sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(raw));
+    } catch (e) {}
+  }
+
+  function logoutSiteUser(reason = "manual") {
+    let prevUser = "";
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(AUTH_SESSION_KEY) || "null");
+      prevUser = raw?.username || "";
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+    } catch (e) {}
+    stopIdleWatcher();
+    if (prevUser) appendAuthAudit("SESSION_LOCKED", `Reason: ${reason}`, prevUser);
+    notifySiteSession({ type: "locked", reason });
+  }
+
+  function hasSiteUsers() {
+    return readAuthUsers().length > 0;
+  }
+
+  function listSiteUsers() {
+    return readAuthUsers().map((u) => ({
+      username: u.username,
+      displayName: u.displayName,
+      role: u.role,
+      createdAt: u.createdAt,
+      lastLoginAt: u.lastLoginAt,
+    }));
+  }
+
+  async function registerFirstAdmin(username, password, displayName = "") {
+    if (!hasCrypto()) throw new Error("CRYPTO_UNAVAILABLE");
+    if (hasSiteUsers()) throw new Error("ADMIN_ALREADY_EXISTS");
+    const uname = normalizeUsername(username);
+    if (!USER_RE.test(uname)) throw new Error("INVALID_USERNAME");
+    const pwd = String(password ?? "");
+    if (pwd.length < 8) throw new Error("PASSWORD_TOO_SHORT");
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const derived = await derivePasswordBits(pwd, salt, PBKDF2_ITERS);
+    const now = new Date().toISOString();
+    const rec = {
+      username: uname,
+      displayName: str(displayName || uname, 48) || uname,
+      role: "admin",
+      kdf: "PBKDF2-SHA256",
+      iters: PBKDF2_ITERS,
+      salt: b64Encode(salt),
+      hash: b64Encode(derived),
+      createdAt: now,
+      updatedAt: now,
+      lastLoginAt: now,
+    };
+    await writeAuthUsers([rec]);
+    resetSiteGuard();
+    setLastSiteUser(uname);
+    await appendAuthAudit("ACCOUNT_CREATED", "Initialized primary Admin account", uname);
+    const session = createSiteSession(rec);
+    return { user: { username: rec.username, displayName: rec.displayName, role: rec.role }, session };
+  }
+
+  async function loginSiteUser(username, password, opts = {}) {
+    if (!hasCrypto()) throw new Error("CRYPTO_UNAVAILABLE");
+    const guard = getSiteGuardStatus();
+    if (guard.lockedMs > 0) {
+      const err = new Error("LOCKED_OUT");
+      err.lockedMs = guard.lockedMs;
+      throw err;
+    }
+    const uname = normalizeUsername(username);
+    if (!USER_RE.test(uname)) throw new Error("INVALID_USERNAME");
+    const pwd = String(password ?? "");
+    if (!pwd) throw new Error("PASSWORD_REQUIRED");
+
+    const users = readAuthUsers();
+    const idx = users.findIndex((u) => u.username === uname);
+    const target = idx >= 0 ? users[idx] : null;
+    const salt = target ? b64Decode(target.salt) : DUMMY_AUTH_SALT;
+    const iters = target ? target.iters : PBKDF2_ITERS;
+    const derived = await derivePasswordBits(pwd, salt, iters);
+    const expected = target ? b64Decode(target.hash) : new Uint8Array(32);
+
+    if (!target || !timingSafeEqual(derived, expected)) {
+      const fail = recordSiteFailure();
+      await appendAuthAudit(fail.lockedMs > 0 ? "LOCKOUT_TRIGGERED" : "LOGIN_FAILED", `Attempt ${fail.fails}`, uname);
+      const err = new Error(fail.lockedMs > 0 ? "LOCKED_OUT" : "BAD_AUTH_CREDENTIALS");
+      err.failInfo = fail;
+      err.lockedMs = fail.lockedMs;
+      throw err;
+    }
+
+    const now = new Date().toISOString();
+    users[idx] = { ...target, lastLoginAt: now };
+    await writeAuthUsers(users);
+    resetSiteGuard();
+    if (opts.rememberUser !== false) setLastSiteUser(uname);
+    else setLastSiteUser("");
+    await appendAuthAudit("LOGIN_SUCCESS", `Signed in as ${target.role.toUpperCase()}`, uname);
+    return createSiteSession(users[idx]);
+  }
+
+  async function createSiteUser({ username, password, displayName = "", role = "editor" }) {
+    if (!hasCrypto()) throw new Error("CRYPTO_UNAVAILABLE");
+    const sess = getSiteSession();
+    if (!sess || sess.role !== "admin") throw new Error("FORBIDDEN_ROLE");
+    const uname = normalizeUsername(username);
+    if (!USER_RE.test(uname)) throw new Error("INVALID_USERNAME");
+    const pwd = String(password ?? "");
+    if (pwd.length < 8) throw new Error("PASSWORD_TOO_SHORT");
+    const cleanRole = ALLOWED_ROLES.has(role) ? role : "editor";
+
+    const users = readAuthUsers();
+    if (users.some((u) => u.username === uname)) throw new Error("USER_EXISTS");
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const derived = await derivePasswordBits(pwd, salt, PBKDF2_ITERS);
+    const now = new Date().toISOString();
+    users.push({
+      username: uname,
+      displayName: str(displayName || uname, 48) || uname,
+      role: cleanRole,
+      kdf: "PBKDF2-SHA256",
+      iters: PBKDF2_ITERS,
+      salt: b64Encode(salt),
+      hash: b64Encode(derived),
+      createdAt: now,
+      updatedAt: now,
+      lastLoginAt: "",
+    });
+    await writeAuthUsers(users);
+    await appendAuthAudit("USER_ADDED", `Created ${uname} (${cleanRole})`, sess.username);
+    return listSiteUsers();
+  }
+
+  async function updateSiteUserRole(username, role) {
+    const sess = getSiteSession();
+    if (!sess || sess.role !== "admin") throw new Error("FORBIDDEN_ROLE");
+    const uname = normalizeUsername(username);
+    const cleanRole = ALLOWED_ROLES.has(role) ? role : "editor";
+    const users = readAuthUsers();
+    const idx = users.findIndex((u) => u.username === uname);
+    if (idx < 0) throw new Error("USER_NOT_FOUND");
+    if (users[idx].role === "admin" && cleanRole !== "admin") {
+      const admins = users.filter((u) => u.role === "admin").length;
+      if (admins <= 1) throw new Error("LAST_ADMIN_REQUIRED");
+    }
+    users[idx] = { ...users[idx], role: cleanRole, updatedAt: new Date().toISOString() };
+    await writeAuthUsers(users);
+    if (sess.username === uname) createSiteSession(users[idx]);
+    await appendAuthAudit("ROLE_UPDATED", `${uname} -> ${cleanRole}`, sess.username);
+    return listSiteUsers();
+  }
+
+  async function deleteSiteUser(username) {
+    const sess = getSiteSession();
+    if (!sess || sess.role !== "admin") throw new Error("FORBIDDEN_ROLE");
+    const uname = normalizeUsername(username);
+    if (uname === sess.username) throw new Error("CANNOT_DELETE_ACTIVE_USER");
+    const users = readAuthUsers();
+    const target = users.find((u) => u.username === uname);
+    if (!target) throw new Error("USER_NOT_FOUND");
+    if (target.role === "admin" && users.filter((u) => u.role === "admin").length <= 1) {
+      throw new Error("LAST_ADMIN_REQUIRED");
+    }
+    const next = users.filter((u) => u.username !== uname);
+    await writeAuthUsers(next);
+    await appendAuthAudit("USER_REMOVED", `Deleted ${uname}`, sess.username);
+    return listSiteUsers();
+  }
+
+  async function changeSitePassword(currentPassword, newPassword) {
+    if (!hasCrypto()) throw new Error("CRYPTO_UNAVAILABLE");
+    const sess = getSiteSession();
+    if (!sess) throw new Error("NOT_AUTHENTICATED");
+    const users = readAuthUsers();
+    const idx = users.findIndex((u) => u.username === sess.username);
+    if (idx < 0) throw new Error("USER_NOT_FOUND");
+    const target = users[idx];
+    const oldDerived = await derivePasswordBits(String(currentPassword ?? ""), b64Decode(target.salt), target.iters);
+    if (!timingSafeEqual(oldDerived, b64Decode(target.hash))) {
+      await appendAuthAudit("LOGIN_FAILED", "Password change verification failed", sess.username);
+      throw new Error("BAD_AUTH_CREDENTIALS");
+    }
+    const nextPwd = String(newPassword ?? "");
+    if (nextPwd.length < 8) throw new Error("PASSWORD_TOO_SHORT");
+
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const derived = await derivePasswordBits(nextPwd, salt, PBKDF2_ITERS);
+    users[idx] = {
+      ...target,
+      salt: b64Encode(salt),
+      hash: b64Encode(derived),
+      iters: PBKDF2_ITERS,
+      updatedAt: new Date().toISOString(),
+    };
+    await writeAuthUsers(users);
+    await appendAuthAudit("PASSWORD_CHANGED", "Password updated cleanly", sess.username);
+    return true;
+  }
+
+  async function resetSiteAuthVault() {
+    try {
+      localStorage.removeItem(AUTH_USERS_KEY);
+      localStorage.removeItem(AUTH_GUARD_KEY);
+      localStorage.removeItem(AUTH_AUDIT_KEY);
+      localStorage.removeItem(LAST_USER_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+    } catch (e) {}
+    wipeVault();
+    await mirrorKv("auth_users", null);
+    await mirrorKv("auth_audit", null);
+    stopIdleWatcher();
+    notifySiteSession({ type: "locked", reason: "reset" });
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      if (getSiteSession()) startIdleWatcher();
+    } catch (e) {}
+  }
+
   /* ---------- Security Posture Audit ---------- */
   function getPosture(sessionInfo) {
     const isHttps = location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
     const cspMeta = Boolean(document.querySelector('meta[http-equiv="Content-Security-Policy"]'));
+    const siteSess = getSiteSession();
     return [
       {
         id: "https",
@@ -773,6 +1231,18 @@
         ok: cspMeta,
         label: { th: "Content Security Policy (บล็อก Inline Script XSS)", en: "Content Security Policy (strict script-src 'self')" },
         detail: { th: cspMeta ? "เปิดใช้งานแล้ว" : "ไม่พบ", en: cspMeta ? "Active" : "Missing" },
+      },
+      {
+        id: "siteauth",
+        ok: hasSiteUsers(),
+        label: { th: "ระบบล็อกอินผู้ใช้งาน (PBKDF2-SHA256 · 310,000 รอบ)", en: "Operator Auth Vault (PBKDF2-SHA256 · 310k iters)" },
+        detail: (() => {
+          const cnt = readAuthUsers().length;
+          return {
+            th: cnt ? `${cnt} บัญชีใช้งาน · ${siteSess ? `เข้าสู่ระบบเป็น @${siteSess.username} (${siteSess.role.toUpperCase()})` : "ยังไม่ล็อกอิน"}` : "ยังไม่ได้สร้างบัญชีผู้ดูแล",
+            en: cnt ? `${cnt} account(s) · ${siteSess ? `Signed in as @${siteSess.username} (${siteSess.role.toUpperCase()})` : "Locked"}` : "No admin initialized yet",
+          };
+        })(),
       },
       {
         id: "idb",
@@ -792,8 +1262,8 @@
         ok: true,
         label: { th: "คลังรหัส GitHub (ทางเลือก — เข้ารหัส AES-256-GCM)", en: "Optional GitHub Vault (AES-256-GCM)" },
         detail: {
-          th: hasVault() ? "เข้ารหัสในเครื่องแล้ว" : "โหมดบันทึกบนเว็บไซต์โดยตรง (ไม่ใช้ Token)",
-          en: hasVault() ? "Encrypted locally" : "Direct Website Mode (no Token required)",
+          th: hasVault() ? "เข้ารหัสในเครื่องแล้ว" : (sessionInfo?.login ? `ซิงก์เป็น @${sessionInfo.login}` : "โหมดบันทึกบนเว็บไซต์โดยตรง"),
+          en: hasVault() ? "Encrypted locally" : (sessionInfo?.login ? `Synced as @${sessionInfo.login}` : "Direct Website Mode"),
         },
       },
     ];
@@ -816,6 +1286,25 @@
     getGuardStatus,
     resetGuard,
     pinStrength,
+    hasSiteUsers,
+    listSiteUsers,
+    registerFirstAdmin,
+    loginSiteUser,
+    getSiteSession,
+    isSiteAuthed,
+    logoutSiteUser,
+    touchSiteActivity,
+    createSiteUser,
+    updateSiteUserRole,
+    deleteSiteUser,
+    changeSitePassword,
+    resetSiteAuthVault,
+    getAuthAuditLog,
+    getSiteGuardStatus,
+    getSiteIdleMinutes,
+    setSiteIdleMinutes,
+    getLastSiteUser,
+    onSiteSessionChange,
     saveDraft,
     loadDraft,
     clearDraft,
