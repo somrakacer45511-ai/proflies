@@ -154,7 +154,7 @@
     const im = $(".owner-photo", f);
     if (im && im.getAttribute("src") !== heroObj.src) im.src = heroObj.src;
     const label = $("#mascot .owner-badge span");
-    if (label) label.textContent = heroObj.isSticker ? (ui("sticker_hero_label") || t(P.name)) : t(P.name);
+    if (label) label.textContent = heroObj.isSticker ? (ui("sticker_hero_label") || ui("owner_badge") || t(P.name)) : (ui("owner_badge") || t(P.name));
   }
 
   function renderHero() {
@@ -205,11 +205,16 @@
     $("#facts").innerHTML = [...baseFacts, ...extraFacts]
       .map((f) => {
         const v = t(f.value);
+        const lbl = t(f.label);
         const isSelf = f.url && /^(mailto:|tel:)/i.test(f.url);
         const val = f.url
           ? `<a href="${esc(safeUrl(f.url))}"${isSelf ? "" : ' target="_blank" rel="noopener"'}>${esc(v)}</a>`
           : esc(v);
-        return `<li class="fact"><span class="fact-ic">${icon(f.icon)}</span><div><span class="fact-k">${esc(t(f.label))}</span><span class="fact-v">${val}</span></div></li>`;
+        const copyable = f.icon === "email" || f.icon === "phone" || /^(mailto:|tel:)/i.test(f.url || "");
+        const copyBtn = copyable && v
+          ? `<button type="button" class="fact-copy-btn" data-copy-val="${esc(v)}" data-copy-lbl="${esc(lbl)}" title="${esc(lang === "en" ? `Copy ${lbl}` : `คัดลอก${lbl}`)}" aria-label="${esc(lang === "en" ? `Copy ${lbl}` : `คัดลอก${lbl}`)}">📋</button>`
+          : "";
+        return `<li class="fact"><span class="fact-ic">${icon(f.icon)}</span><div class="fact-body"><span class="fact-k">${esc(lbl)}</span><span class="fact-v">${val}</span></div>${copyBtn}</li>`;
       })
       .join("");
 
@@ -480,6 +485,7 @@
     applyDelays($("#education"));
     $("#edu-list").parentElement.hidden = !edu.length;
     $("#cert-list").parentElement.hidden = !certs.length;
+    $(".edu-grid", $("#education"))?.classList.toggle("is-single", !edu.length || !certs.length);
   }
 
   function renderContact() {
@@ -501,6 +507,13 @@
       cl.hidden = !c.line;
       if (c.line) cl.querySelector("span").textContent = lang === "en" ? `Copy LINE: ${c.line}` : `คัดลอก LINE: ${c.line}`;
     }
+    const subEl = $(".contact-sub");
+    if (subEl) {
+      const channels = [c.email, c.phone, c.line && `LINE: ${c.line}`].filter(Boolean);
+      subEl.textContent = channels.length
+        ? (ui("contact_sub_tpl") || ui("contact_sub")).replace("{channels}", channels.join(" · "))
+        : t(P.tagline);
+    }
   }
 
   function finalizeSections() {
@@ -514,17 +527,64 @@
     });
   }
 
+  /* ---------- unified modal stack, focus trap & restoration ---------- */
+  const modalStack = [];
+  function getModalFocusables(modalEl) {
+    return $$('a[href], button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])', modalEl)
+      .filter((el) => el.offsetParent !== null && !el.closest("[hidden]"));
+  }
+  function syncModalBodyLock() {
+    document.body.classList.toggle("has-modal", modalStack.length > 0);
+  }
+  function openModal(el, focusEl) {
+    if (!el) return;
+    if (!modalStack.some((m) => m.el === el)) {
+      modalStack.push({ el, prev: document.activeElement instanceof HTMLElement ? document.activeElement : null });
+    }
+    el.hidden = false;
+    syncModalBodyLock();
+    requestAnimationFrame(() => {
+      const target = focusEl || getModalFocusables(el)[0];
+      target?.focus?.();
+    });
+  }
+  function closeModal(el) {
+    if (!el) return;
+    el.hidden = true;
+    const idx = modalStack.findIndex((m) => m.el === el);
+    const entry = idx >= 0 ? modalStack.splice(idx, 1)[0] : null;
+    syncModalBodyLock();
+    if (!modalStack.length && entry?.prev && document.contains(entry.prev)) {
+      try { entry.prev.focus({ preventScroll: true }); } catch (e) { entry.prev.focus(); }
+    } else if (modalStack.length) {
+      const top = modalStack[modalStack.length - 1].el;
+      getModalFocusables(top)[0]?.focus?.();
+    }
+  }
+  function closeTopModal() {
+    if (!modalStack.length) return false;
+    const top = modalStack[modalStack.length - 1].el;
+    if (top.id === "project-modal") activeProjectIdx = -1;
+    if (top.id === "gallery-modal") activeGalleryIdx = -1;
+    closeModal(top);
+    if (top.id === "studio-backdrop" || top.id === "auth-modal") {
+      window.dispatchEvent(new CustomEvent("studio:modal-closed", { detail: { id: top.id } }));
+    }
+    return true;
+  }
+
   /* ---------- modals ---------- */
   function renderModalMedia(container, imgs, curIdx, title, scope, idx, fallbackEmoji = "") {
     if (!container) return;
     if (!imgs.length) {
-      container.classList.remove("has-thumbs", "is-contain-wrap");
+      container.classList.remove("has-thumbs", "has-media", "is-contain-wrap");
       container.innerHTML = fallbackEmoji ? `<span class="cover-emoji">${esc(fallbackEmoji)}</span>` : "";
       return;
     }
     const clean = ((curIdx % imgs.length) + imgs.length) % imgs.length;
     const activeSrc = imgs[clean];
     const contain = isContainAsset(activeSrc);
+    container.classList.add("has-media");
     container.classList.toggle("has-thumbs", imgs.length > 1);
     container.classList.toggle("is-contain-wrap", contain);
     container.innerHTML = `
@@ -559,10 +619,9 @@
       p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
       p.repo && `<a href="${esc(safeUrl(p.repo))}" target="_blank" rel="noopener">${esc(ui("code"))} ${icon("github")}</a>`,
     ].filter(Boolean).join("");
-    $("#project-modal").hidden = false;
-    $("#pm-close").focus();
+    openModal($("#project-modal"), $("#pm-close"));
   }
-  function closeProjectModal() { $("#project-modal").hidden = true; activeProjectIdx = -1; }
+  function closeProjectModal() { closeModal($("#project-modal")); activeProjectIdx = -1; }
 
   function openNoteModal(idx) {
     const p = (P.posts || [])[idx];
@@ -570,10 +629,9 @@
     $("#nm-meta").textContent = [p.date, t(p.tag)].filter(Boolean).join(" · ");
     $("#nm-title").textContent = `${p.emoji || "💡"} ${t(p.title)}`;
     $("#nm-body").textContent = t(p.body);
-    $("#note-modal").hidden = false;
-    $("#nm-close").focus();
+    openModal($("#note-modal"), $("#nm-close"));
   }
-  function closeNoteModal() { $("#note-modal").hidden = true; }
+  function closeNoteModal() { closeModal($("#note-modal")); }
 
   function openGalleryModal(idx) {
     const g = (P.gallery || [])[idx];
@@ -586,10 +644,9 @@
     $("#gm-tag").textContent = t(g.tag) || "";
     $("#gm-title").textContent = title;
     $("#gm-caption").textContent = t(g.caption) || "";
-    $("#gallery-modal").hidden = false;
-    $("#gm-close").focus();
+    openModal($("#gallery-modal"), $("#gm-close"));
   }
-  function closeGalleryModal() { const m = $("#gallery-modal"); if (m) m.hidden = true; activeGalleryIdx = -1; }
+  function closeGalleryModal() { closeModal($("#gallery-modal")); activeGalleryIdx = -1; }
 
   function stepModalMedia(scope, idx, targetSlide) {
     const arr = scope === "proj" ? P.projects || [] : P.gallery || [];
@@ -891,11 +948,41 @@
     if (navSt) navSt.textContent = lbl;
   }
 
+  const QUICK_EDIT_MAP = [
+    { sel: ".hero-card-foot", tab: "general", sec: "hero", th: "แก้ไขโปรไฟล์", en: "Edit Profile" },
+    { sel: "#about .section-head", tab: "about", sec: "about", th: "แก้ไขแนะนำตัว", en: "Edit About" },
+    { sel: "#experience .section-head", tab: "work", sec: "experience", th: "แก้ไขประสบการณ์", en: "Edit Experience" },
+    { sel: "#skills .section-head", tab: "work", sec: "skills", th: "แก้ไขทักษะ", en: "Edit Skills" },
+    { sel: "#projects .section-head", tab: "portfolio", sec: "projects", th: "แก้ไขผลงาน & แกลเลอรี", en: "Edit Portfolio" },
+    { sel: "#notes .section-head", tab: "portfolio", sec: "posts", th: "แก้ไขบทความ IT", en: "Edit IT Notes" },
+    { sel: "#education .section-head", tab: "portfolio", sec: "education", th: "แก้ไขการศึกษา", en: "Edit Education" },
+    { sel: "#contact .contact-actions", tab: "general", sec: "contact", th: "แก้ไขติดต่อ", en: "Edit Contact" },
+  ];
+
+  function renderSectionEditButtons() {
+    $$(".quick-edit-btn").forEach((el) => el.remove());
+    for (const item of QUICK_EDIT_MAP) {
+      const host = $(item.sel);
+      if (!host) continue;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "quick-edit-btn";
+      btn.dataset.quickTab = item.tab;
+      btn.dataset.quickSec = item.sec;
+      const lbl = lang === "en" ? item.en : item.th;
+      btn.textContent = `✏️ ${lbl}`;
+      btn.title = lbl;
+      const sticker = $(".section-sticker", host);
+      if (sticker) host.insertBefore(btn, sticker);
+      else host.appendChild(btn);
+    }
+  }
+
   function renderAll() {
     root.lang = lang;
     $$(".lang-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
     renderBindings(); renderHero(); renderAbout(); renderExperience(); renderSkills(); renderProjects(); renderNotes(); renderEducation(); renderContact();
-    mountMascot(); finalizeSections(); updateCount(); startRotator(); syncStyleUI();
+    mountMascot(); finalizeSections(); renderSectionEditButtons(); updateCount(); startRotator(); syncStyleUI();
     $("#sound-toggle").textContent = soundOn ? "🔊" : "🔇";
     $("#sound-toggle").setAttribute("aria-pressed", String(soundOn));
     $("#sound-toggle").setAttribute("aria-label", ui("sound"));
@@ -1044,10 +1131,18 @@
     nav.addEventListener("click", (e) => e.target.closest("a") && closeMenu());
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
-        closeMenu();
-        closeProjectModal();
-        closeNoteModal();
-        closeGalleryModal();
+        if (nav.classList.contains("is-open")) { closeMenu(); return; }
+        closeTopModal();
+      } else if (e.key === "Tab" && modalStack.length) {
+        const top = modalStack[modalStack.length - 1].el;
+        const focusables = getModalFocusables(top);
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !top.contains(document.activeElement))) {
+          e.preventDefault(); last.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || !top.contains(document.activeElement))) {
+          e.preventDefault(); first.focus();
+        }
       } else if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
         const dir = e.key === "ArrowRight" ? 1 : -1;
         if (!$("#project-modal")?.hidden && activeProjectIdx >= 0) {
@@ -1169,6 +1264,25 @@
       try { await navigator.clipboard.writeText(line); } catch (err) {}
       toast(ui("copied_line")); burst(e.clientX, e.clientY, ["💬", "✨"], 7);
     });
+    $("#facts")?.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-copy-val]");
+      if (!btn) return;
+      const val = btn.dataset.copyVal || "";
+      const lbl = btn.dataset.copyLbl || "";
+      try { await navigator.clipboard.writeText(val); } catch (err) {
+        const ta = Object.assign(document.createElement("textarea"), { value: val });
+        document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+      }
+      toast((ui("fact_copied") || "Copied {label} ✓").replace("{label}", lbl));
+      burst(e.clientX, e.clientY, ["📋", "✨"], 7);
+    });
+    document.addEventListener("click", (e) => {
+      const qb = e.target.closest("[data-quick-tab]");
+      if (!qb) return;
+      window.dispatchEvent(new CustomEvent("studio:open", {
+        detail: { tab: qb.dataset.quickTab || "general", sec: qb.dataset.quickSec || "" },
+      }));
+    });
 
     addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; if (!eyeRaf) eyeRaf = requestAnimationFrame(moveEyes); }, { passive: true });
     addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
@@ -1191,6 +1305,10 @@
       renderAll();
     },
     setTempImage: (relPath, dataUrl) => tempImageCache.set(relPath, dataUrl),
+    resolveImg,
+    openModal,
+    closeModal,
+    closeTopModal,
     reloadFromStore: (ignoreLocal = false) => loadProfileFromStore(ignoreLocal),
     toast,
     getLang: () => lang,

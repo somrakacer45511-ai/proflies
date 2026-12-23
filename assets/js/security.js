@@ -23,7 +23,7 @@
       "'": "&#39;",
     }[c]));
 
-  const DATA_IMG_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{16,450000}$/i;
+  const DATA_IMG_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]{16,950000}$/i;
 
   function safeUrl(u) {
     const raw = String(u ?? "").trim().replace(/[\u0000-\u001F\u007F]/g, "");
@@ -82,7 +82,10 @@
     const clean = {
       schemaVersion: 2,
       initials: str(src.initials ?? d.initials ?? "SD", 12) || "SD",
-      name: typeof src.name === "object" ? bi(src.name, 120) : str(src.name ?? d.name, 120) || "somrakacer45511-ai",
+      name: (() => {
+        const rawName = src.name ?? d.name;
+        return rawName && typeof rawName === "object" ? bi(rawName, 120) : str(rawName, 120) || "somrakacer45511-ai";
+      })(),
       role: bi(src.role ?? d.role, 160),
       tagline: bi(src.tagline ?? d.tagline, 300),
       photo: safeImgUrl(src.photo),
@@ -398,23 +401,35 @@
         im.src = url;
       });
       const scale = Math.min(1, maxDim / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
-      const w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
-      const h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
+      let w = Math.max(1, Math.round((img.naturalWidth || 1) * scale));
+      let h = Math.max(1, Math.round((img.naturalHeight || 1) * scale));
       const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
       const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, w, h);
 
       let mime = "image/webp";
       let ext = "webp";
-      let dataUrl = canvas.toDataURL(mime, 0.86);
-      if (!dataUrl.startsWith("data:image/webp")) {
-        mime = "image/jpeg";
-        ext = "jpg";
-        dataUrl = canvas.toDataURL(mime, 0.86);
+      let dataUrl = "";
+      let base64 = "";
+
+      for (const q of [0.86, 0.74, 0.62]) {
+        canvas.width = w;
+        canvas.height = h;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        mime = "image/webp";
+        ext = "webp";
+        dataUrl = canvas.toDataURL(mime, q);
+        if (!dataUrl.startsWith("data:image/webp")) {
+          mime = "image/jpeg";
+          ext = "jpg";
+          dataUrl = canvas.toDataURL(mime, q);
+        }
+        base64 = dataUrl.split(",")[1] || "";
+        if (base64.length <= 920000) break;
+        w = Math.max(320, Math.round(w * 0.78));
+        h = Math.max(320, Math.round(h * 0.78));
       }
-      const base64 = dataUrl.split(",")[1];
+      if (!DATA_IMG_RE.test(dataUrl)) throw new Error("FILE_TOO_LARGE");
       return { base64, dataUrl, ext, mime, width: w, height: h, approxBytes: Math.round((base64.length * 3) / 4) };
     } finally {
       URL.revokeObjectURL(url);

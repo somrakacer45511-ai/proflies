@@ -193,6 +193,7 @@
       `/repos/${CFG.owner}/${CFG.repo}/contents/${CFG.dataPath}?ref=${encodeURIComponent(CFG.branch)}`
     );
     if (headCheck.status === 401) { lockSession("expired"); throw new Error("BAD_CREDENTIALS"); }
+    if (!headCheck.ok && headCheck.status !== 404) throw new Error(`CHECK_FAILED_${headCheck.status}`);
     const remoteSha = headCheck.ok ? headCheck.data?.sha : null;
     if (!forceOverwrite && currentSha && remoteSha && remoteSha !== currentSha) {
       const err = new Error("SHA_CONFLICT");

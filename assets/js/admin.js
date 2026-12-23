@@ -95,6 +95,14 @@
       cover_badge: "ภาพปก",
       add_imgs: "+ เพิ่มหลายรูป",
       add_img_url: "+ เพิ่ม URL รูป",
+      clear_img: "ล้างภาพ",
+      dup: "ทำซ้ำ",
+      search_ph: "ค้นหาชื่อรายการ แท็ก หรือรายละเอียด...",
+      clear_filter: "ล้างคำค้น",
+      confirm_del: "ต้องการลบรายการนี้ใช่หรือไม่?",
+      confirm_del_img: "ต้องการนำภาพนี้ออกจากรายการใช่หรือไม่?",
+      added_imgs: "เพิ่มภาพสำเร็จ {n} รูป ✓",
+      deck_full: "ครบ 8 รูปแล้ว (เต็มจำนวน)",
       run_health: "ตรวจสุขภาพระบบทั้งหมด",
       health_running: "กำลังตรวจสอบระบบและรูปภาพ...",
     },
@@ -176,6 +184,14 @@
       cover_badge: "Cover",
       add_imgs: "+ Add images",
       add_img_url: "+ Add image URL",
+      clear_img: "Clear image",
+      dup: "Duplicate",
+      search_ph: "Filter items by title, tag, or description...",
+      clear_filter: "Clear",
+      confirm_del: "Delete this item?",
+      confirm_del_img: "Remove this image from the deck?",
+      added_imgs: "Added {n} image(s) ✓",
+      deck_full: "Gallery limit reached (max 8 images)",
       run_health: "Run Full System Check",
       health_running: "Checking system & assets...",
     },
@@ -198,7 +214,9 @@
   ];
 
   const L = () => (App.getLang() === "en" ? TEXT.en : TEXT.th);
+  const biTxt = (th, en) => (App.getLang() === "en" ? en : th);
   const biGet = (v, lang) => (v && typeof v === "object" ? v[lang] || "" : v || "");
+  const resolveSafeImg = (src) => (typeof App.resolveImg === "function" ? App.resolveImg(src) : Sec.safeImgUrl(src));
 
   let rootEl = $("#admin-root");
   let authOpen = false;
@@ -212,13 +230,18 @@
   let revLoaded = false;
   let healthResults = null;
   let healthBusy = false;
+  let lockoutTimer = null;
+  let workFilter = "";
+  let portfolioFilter = "";
 
+  const stopLockoutTimer = () => { if (lockoutTimer) { clearInterval(lockoutTimer); lockoutTimer = null; } };
   const isDirty = () => Boolean(draft) && JSON.stringify(draft) !== baselineJson;
 
   /* ---------- header / banner sync ---------- */
   function updateAdminChrome() {
     const authed = GH.isAuthenticated();
     const hasLocal = Sec.hasLocalProfile && Sec.hasLocalProfile();
+    document.body.classList.toggle("is-editing", Boolean(authed || hasLocal));
     const hdrBtn = $("#admin-btn");
     const hdrIcon = $("#admin-btn-icon");
     if (hdrBtn && hdrIcon) {
@@ -284,9 +307,13 @@
   }
 
   function closeAuthModal() {
+    stopLockoutTimer();
     authOpen = false;
     const modal = $("#auth-modal");
-    if (modal) modal.remove();
+    if (modal) {
+      if (typeof App.closeModal === "function") App.closeModal(modal);
+      modal.remove();
+    }
   }
 
   function mapAuthError(err) {
@@ -309,7 +336,9 @@
 
   function renderAuthModal(errorMsg = "") {
     if (!authOpen) return;
+    stopLockoutTimer();
     let modal = $("#auth-modal");
+    const isNew = !modal;
     if (!modal) {
       modal = document.createElement("div");
       modal.id = "auth-modal";
@@ -341,19 +370,36 @@
           </div>
           <p class="auth-sub">${esc(t.unlock_sub)}${meta?.login ? ` (@${esc(meta.login)})` : ""}</p>
           ${errorMsg ? `<div class="adm-error" role="alert">${esc(errorMsg)}</div>` : ""}
-          ${waitSec > 0 ? `<div class="adm-warn">${esc(t.err_locked_out.replace("{s}", waitSec))}</div>` : ""}
+          ${waitSec > 0 ? `<div class="adm-warn" id="unlock-cooldown">${esc(t.err_locked_out.replace("{s}", waitSec))}</div>` : ""}
           <form id="unlock-form" autocomplete="off">
             <div class="adm-field">
               <label for="vault-pin">${esc(t.pin_label)}</label>
-              <input class="adm-input" type="password" id="vault-pin" required minlength="8" autocomplete="current-password" autofocus />
+              <input class="adm-input" type="password" id="vault-pin" required minlength="8" autocomplete="current-password" autofocus ${waitSec > 0 ? "disabled" : ""} />
             </div>
             <div class="auth-actions">
-              <button type="submit" class="btn btn-primary" id="unlock-submit">${esc(t.unlock_btn)}</button>
+              <button type="submit" class="btn btn-primary" id="unlock-submit" ${waitSec > 0 ? "disabled" : ""}>${esc(t.unlock_btn)}</button>
               <button type="button" class="link-btn" id="switch-to-token">${esc(t.reset_vault)}</button>
             </div>
           </form>
           ${localBoxHtml}
         </div>`;
+
+      if (waitSec > 0) {
+        lockoutTimer = setInterval(() => {
+          const rem = Math.ceil((Sec.getGuardStatus().lockedMs || 0) / 1000);
+          const warnEl = $("#unlock-cooldown", modal);
+          if (rem <= 0) {
+            stopLockoutTimer();
+            if (warnEl) warnEl.remove();
+            const pinEl = $("#vault-pin", modal);
+            const subEl = $("#unlock-submit", modal);
+            if (pinEl) { pinEl.disabled = false; pinEl.focus(); }
+            if (subEl) subEl.disabled = false;
+            return;
+          }
+          if (warnEl) warnEl.textContent = L().err_locked_out.replace("{s}", rem);
+        }, 1000);
+      }
 
       $("#auth-close", modal).onclick = closeAuthModal;
       modal.onclick = (e) => { if (e.target === modal) closeAuthModal(); };
@@ -376,6 +422,7 @@
           renderAuthModal(mapAuthError(err));
         }
       };
+      if (isNew && typeof App.openModal === "function") App.openModal(modal, waitSec > 0 ? $("#auth-close", modal) : $("#vault-pin", modal));
     } else {
       const fineUrl = "https://github.com/settings/personal-access-tokens/new";
       modal.innerHTML = `
@@ -469,6 +516,7 @@
           renderAuthModal(mapAuthError(err));
         }
       };
+      if (isNew && typeof App.openModal === "function") App.openModal(modal, $("#gh-token", modal));
     }
   }
 
@@ -513,22 +561,32 @@
       baselineJson = JSON.stringify(draft);
     }
     studioOpen = true;
+    document.body.classList.add("is-editing");
     renderStudio();
   }
 
   function closeStudio() {
     studioOpen = false;
     const el = $("#studio-backdrop");
-    if (el) el.remove();
+    if (el) {
+      if (typeof App.closeModal === "function") App.closeModal(el);
+      el.remove();
+    }
     updateAdminChrome();
   }
 
   function commitDraftChange(rerenderStudio = false) {
     Sec.saveDraft(draft);
+    const body = $("#studio-body");
+    const prevScroll = body ? body.scrollTop : 0;
     App.setProfile(draft);
     updateDirtyIndicator();
     updateAdminChrome();
-    if (rerenderStudio) renderTabBody();
+    if (rerenderStudio) {
+      renderTabBody();
+      const newBody = $("#studio-body");
+      if (newBody) newBody.scrollTop = prevScroll;
+    }
   }
 
   function updateDirtyIndicator() {
@@ -628,7 +686,7 @@
         ${list.length ? `<div class="img-deck">
           ${list.map((src, di) => `
             <div class="img-deck-item${di === 0 ? " is-cover" : ""}">
-              <img src="${esc(Sec.safeImgUrl(src))}" alt="" />
+              <img src="${esc(resolveSafeImg(src))}" alt="" />
               ${di === 0 ? `<span class="img-cover-pill">${esc(t.cover_badge)}</span>` : ""}
               <div class="img-deck-actions">
                 ${di > 0 ? `<button type="button" data-deck-cover="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" title="${esc(t.set_cover)}">★</button>` : ""}
@@ -663,7 +721,7 @@
       const im = new Image();
       im.onload = () => resolve();
       im.onerror = () => { broken.push(src); resolve(); };
-      im.src = Sec.safeImgUrl(src);
+      im.src = resolveSafeImg(src);
     })));
     checks.push({
       ok: broken.length === 0,
@@ -672,11 +730,22 @@
     });
 
     let missEn = 0;
-    const chkBi = (v) => { if (v && typeof v === "object" && v.th && !v.en) missEn++; };
+    const chkBi = (v) => { if (v && typeof v === "object" && !Array.isArray(v) && v.th && !v.en) missEn++; };
+    const chkArrBi = (v) => { if (v && typeof v === "object" && (v.th || []).length && !(v.en || []).length) missEn++; };
     chkBi(safeProf.name); chkBi(safeProf.role); chkBi(safeProf.tagline);
+    chkBi(safeProf.personal?.birthdate); chkBi(safeProf.personal?.age); chkBi(safeProf.personal?.interests); chkBi(safeProf.personal?.hobbies);
+    chkBi(safeProf.contact?.location);
+    chkArrBi(safeProf.about);
+    (safeProf.facts || []).forEach((f) => { chkBi(f.label); chkBi(f.value); });
+    (safeProf.likes || []).forEach((l) => { chkBi(l.title); chkBi(l.text); });
+    (safeProf.stats || []).forEach((s) => chkBi(s.label));
+    (safeProf.experience || []).forEach((x) => { chkBi(x.title); chkBi(x.org); chkBi(x.period); chkArrBi(x.points); });
+    (safeProf.skills || []).forEach((g) => { chkBi(g.group); (g.items || []).forEach((it) => chkBi(it.name)); });
     (safeProf.projects || []).forEach((p) => { chkBi(p.title); chkBi(p.desc); });
     (safeProf.gallery || []).forEach((g) => { chkBi(g.tag); chkBi(g.title); chkBi(g.caption); });
-    (safeProf.skills || []).forEach((g) => { chkBi(g.group); (g.items || []).forEach((it) => chkBi(it.name)); });
+    (safeProf.posts || []).forEach((p) => { chkBi(p.tag); chkBi(p.title); chkBi(p.body); });
+    (safeProf.education || []).forEach((e) => { chkBi(e.degree); chkBi(e.school); chkBi(e.period); });
+    (safeProf.certifications || []).forEach((c) => { chkBi(c.degree); chkBi(c.school); chkBi(c.period); });
     checks.push({
       ok: missEn === 0,
       label: lang === "en" ? "Bilingual Coverage (TH / EN)" : "ความครบถ้วนสองภาษา (TH / EN)",
@@ -702,46 +771,66 @@
     return checks;
   }
 
+  const cardToolsHtml = (scope, idx, canDup = true) => {
+    const t = L();
+    return `<div class="adm-card-tools">
+      ${canDup ? `<button type="button" class="adm-icon-sm" data-dup="${esc(scope)}" data-idx="${idx}" title="${esc(t.dup)}" aria-label="${esc(t.dup)}">📋</button>` : ""}
+      <button type="button" class="adm-icon-sm" data-move="${esc(scope)}" data-idx="${idx}" data-dir="-1" title="${esc(t.up)}" aria-label="${esc(t.up)}">${t.up}</button>
+      <button type="button" class="adm-icon-sm" data-move="${esc(scope)}" data-idx="${idx}" data-dir="1" title="${esc(t.down)}" aria-label="${esc(t.down)}">${t.down}</button>
+      <button type="button" class="adm-icon-sm del" data-del="${esc(scope)}" data-idx="${idx}" title="${esc(t.remove)}" aria-label="${esc(t.remove)}">🗑</button>
+    </div>`;
+  };
+
+  const renderFilterBar = (tabId, val) => {
+    const t = L();
+    return `<div class="adm-filter-bar">
+      <input class="adm-input" type="search" id="adm-filter-${esc(tabId)}" data-studio-filter="${esc(tabId)}" value="${esc(val)}" placeholder="🔎 ${esc(t.search_ph)}" aria-label="${esc(t.search_ph)}" />
+      <button type="button" class="btn btn-ghost btn-sm" data-filter-clear="${esc(tabId)}" ${val ? "" : "hidden"}>${esc(t.clear_filter)}</button>
+    </div>`;
+  };
+
   /* ---------- Tab Renderers ---------- */
   function renderTabGeneral() {
     const t = L();
+    const lang = App.getLang();
     const facts = draft.facts || [];
     const socials = draft.socials || [];
     const socialTypes = ["github", "line", "email", "linkedin", "facebook", "x", "instagram", "youtube", "tiktok", "website"];
     const factIcons = ["building", "cake", "camera", "line", "heart", "github", "location", "email", "phone", "website"];
 
     return `
-      <h3 class="adm-section-title">ข้อมูลหลัก (Hero)</h3>
-      ${fieldBi("ชื่อ / ชื่อเล่นบนเว็บ (TH | EN)", "name")}
-      ${fieldText("ไอคอนย่อ / อักษรย่อ", "initials", "text", "SD")}
-      ${fieldBi("ตำแหน่ง / บทบาท (TH | EN)", "role")}
-      ${fieldBi("คำแนะนำตัวสั้น ๆ (TH | EN)", "tagline", true)}
+      <h3 class="adm-section-title" data-adm-sec="hero">${biTxt("ข้อมูลหลัก (Hero)", "Hero & Identity")}</h3>
+      ${fieldBi(biTxt("ชื่อ / ชื่อเล่นบนเว็บ (TH | EN)", "Display Name (TH | EN)"), "name")}
+      ${fieldText(biTxt("ไอคอนย่อ / อักษรย่อ", "Initials / Brand Mark"), "initials", "text", "SD")}
+      ${fieldBi(biTxt("ตำแหน่ง / บทบาท (TH | EN)", "Role / Headline (TH | EN)"), "role")}
+      ${fieldBi(biTxt("คำแนะนำตัวสั้น ๆ (TH | EN)", "Tagline / Summary (TH | EN)"), "tagline", true)}
       <div class="adm-grid-2">
         <div class="adm-field">
-          <label>สัตว์เลี้ยงประจำตัว (Default Pet)</label>
+          <label>${biTxt("สัตว์เลี้ยงประจำตัว / ธีมสี (Default Pet)", "Default Pet & Accent Theme")}</label>
           <select class="adm-select" data-path="defaultPet">
-            <option value="cat" ${draft.defaultPet !== "dog" ? "selected" : ""}>🐱 น้องแมว (Cat)</option>
-            <option value="dog" ${draft.defaultPet === "dog" ? "selected" : ""}>🐶 น้องหมา (Dog)</option>
+            <option value="cat" ${draft.defaultPet !== "dog" ? "selected" : ""}>🐱 ${biTxt("น้องแมว / โทนครีมอบอุ่น (Cat)", "Cat · Warm Cream Theme")}</option>
+            <option value="dog" ${draft.defaultPet === "dog" ? "selected" : ""}>🐶 ${biTxt("น้องหมา / โทนฟ้าคล่องตัว (Dog)", "Dog · Cool Blue Theme")}</option>
           </select>
         </div>
         <div class="adm-field">
-          <label>สไตล์เว็บไซต์เริ่มต้น (Default Style)</label>
+          <label>${biTxt("สไตล์เว็บไซต์เริ่มต้น (Default Style)", "Default Website Mode")}</label>
           <select class="adm-select" data-path="defaultStyle">
-            <option value="cute" ${draft.defaultStyle !== "formal" ? "selected" : ""}>🐾 โหมดน่ารัก (Cute Pet)</option>
-            <option value="formal" ${draft.defaultStyle === "formal" ? "selected" : ""}>💼 โหมดทางการ (Executive)</option>
+            <option value="cute" ${draft.defaultStyle !== "formal" ? "selected" : ""}>🐾 ${biTxt("โหมดน่ารัก (Cute Pet)", "Cute Pet Mode")}</option>
+            <option value="formal" ${draft.defaultStyle === "formal" ? "selected" : ""}>💼 ${biTxt("โหมดทางการ (Executive)", "Formal Executive Mode")}</option>
           </select>
         </div>
       </div>
       <label class="adm-check">
         <input type="checkbox" data-bool-path="available" ${draft.available !== false ? "checked" : ""} />
-        <span>พร้อมทำงานและเรียนรู้สิ่งใหม่</span>
+        <span>${biTxt("พร้อมทำงานและเรียนรู้สิ่งใหม่ (Available)", "Open to work & continuous learning")}</span>
       </label>
 
       <div class="adm-field">
-        <label>รูปโปรไฟล์หลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF/GPS อัตโนมัติ)</label>
+        <label>${biTxt("รูปโปรไฟล์หลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF/GPS อัตโนมัติ)", "Primary Profile Photo (URL or upload — EXIF auto-stripped)")}</label>
         <div class="photo-preview-row">
-          ${draft.photo ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(draft.photo))}" alt="preview" />` : ""}
+          ${draft.photo ? `<img class="photo-thumb" src="${esc(resolveSafeImg(draft.photo))}" alt="preview" />` : ""}
           <input class="adm-input" type="text" data-path="photo" value="${esc(draft.photo || "")}" placeholder="assets/img/avatar.webp" />
+          ${draft.photo ? `<button type="button" class="adm-icon-sm del" data-clear-img="photo" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
           <label class="btn btn-ghost btn-sm">
             ${esc(t.upload_img)}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-target="photo" data-prefix="avatar" data-maxdim="640" />
@@ -750,10 +839,11 @@
         ${renderPresetBar("path", "photo")}
       </div>
       <div class="adm-field">
-        <label>รูปสำรอง / สติกเกอร์ (แสดงเมื่อเอาเมาส์ชี้หรือกดสลับมุมมอง — ไม่บังคับ)</label>
+        <label>${biTxt("รูปสำรอง / สติกเกอร์ (แสดงเมื่อเอาเมาส์ชี้หรือกดสลับมุมมอง — ไม่บังคับ)", "Alternate Photo / Sticker (hover/toggle view — optional)")}</label>
         <div class="photo-preview-row">
-          ${draft.altPhoto ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(draft.altPhoto))}" alt="alt preview" />` : ""}
+          ${draft.altPhoto ? `<img class="photo-thumb" src="${esc(resolveSafeImg(draft.altPhoto))}" alt="alt preview" />` : ""}
           <input class="adm-input" type="text" data-path="altPhoto" value="${esc(draft.altPhoto || "")}" placeholder="assets/img/sticker-tech.webp" />
+          ${draft.altPhoto ? `<button type="button" class="adm-icon-sm del" data-clear-img="altPhoto" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
           <label class="btn btn-ghost btn-sm">
             ${esc(t.upload_img)}
             <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-target="altPhoto" data-prefix="alt-avatar" data-maxdim="800" />
@@ -761,59 +851,61 @@
         </div>
         ${renderPresetBar("path", "altPhoto")}
       </div>
-      ${fieldText("ลิงก์ไฟล์ CV (PDF) — ถ้าเว้นว่าง ปุ่มจะใช้พิมพ์หน้าเว็บเป็น CV แทน", "cvUrl", "text", "assets/cv.pdf")}
+      ${fieldText(biTxt("ลิงก์ไฟล์ CV (PDF) — ถ้าเว้นว่าง ปุ่มจะใช้พิมพ์หน้าเว็บเป็น CV แทน", "CV PDF URL (optional — leaves blank to use browser Print CV)"), "cvUrl", "text", "assets/cv.pdf")}
 
-      <h3 class="adm-section-title">ประวัติส่วนตัว (ใช้ในหน้าเรซูเม่ / การ์ด)</h3>
-      ${fieldBi("วันเกิด (TH | EN)", "personal.birthdate")}
-      ${fieldBi("อายุ (TH | EN)", "personal.age")}
-      ${fieldBi("สิ่งที่ชอบ (TH | EN)", "personal.interests")}
-      ${fieldBi("งานอดิเรก (TH | EN)", "personal.hobbies")}
+      <h3 class="adm-section-title" data-adm-sec="personal">${biTxt("ประวัติส่วนตัว (ใช้ในหน้าเรซูเม่ / การ์ด)", "Personal Info (About strip & Resume)")}</h3>
+      ${fieldBi(biTxt("วันเกิด (TH | EN)", "Birthdate (TH | EN)"), "personal.birthdate")}
+      ${fieldBi(biTxt("อายุ (TH | EN)", "Age (TH | EN)"), "personal.age")}
+      ${fieldBi(biTxt("สิ่งที่ชอบ (TH | EN)", "Interests (TH | EN)"), "personal.interests")}
+      ${fieldBi(biTxt("งานอดิเรก (TH | EN)", "Hobbies (TH | EN)"), "personal.hobbies")}
 
-      <h3 class="adm-section-title">ช่องทางติดต่อ</h3>
+      <h3 class="adm-section-title" data-adm-sec="contact">${biTxt("ช่องทางติดต่อ", "Contact Channels")}</h3>
       <div class="adm-grid-2">
-        ${fieldText("อีเมล (Email)", "contact.email", "email", "name@example.com")}
-        ${fieldText("โทรศัพท์ (Phone)", "contact.phone", "tel", "08x-xxx-xxxx")}
+        ${fieldText(biTxt("อีเมล (Email)", "Email Address"), "contact.email", "email", "name@example.com")}
+        ${fieldText(biTxt("โทรศัพท์ (Phone)", "Phone Number"), "contact.phone", "tel", "08x-xxx-xxxx")}
       </div>
       ${fieldText("LINE ID", "contact.line", "text", "ACER4551")}
-      ${fieldBi("ที่อยู่ / จังหวัด (TH | EN)", "contact.location")}
+      ${fieldBi(biTxt("ที่อยู่ / จังหวัด (TH | EN)", "Location / Province (TH | EN)"), "contact.location")}
 
-      <h3 class="adm-section-title">ข้อมูลเด่นในการ์ด (Facts) <button type="button" class="btn btn-ghost btn-sm" data-add="facts">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="facts">${biTxt("ข้อมูลเด่นในการ์ด (Facts)", "Quick Facts Card")} <button type="button" class="btn btn-ghost btn-sm" data-add="facts">${esc(t.add)}</button></h3>
       ${facts.map((f, i) => `
         <div class="adm-card">
           <div class="adm-card-head">
-            <span>Fact #${i + 1}</span>
-            <div class="adm-card-tools">
-              <button type="button" class="adm-icon-sm del" data-del="facts" data-idx="${i}" title="${esc(t.remove)}">🗑</button>
-            </div>
+            <span>#${i + 1} · ${esc(biGet(f.label, lang) || "Fact")}</span>
+            ${cardToolsHtml("facts", i, true)}
           </div>
           <div class="adm-grid-2">
             <div class="adm-field">
-              <label>ไอคอน</label>
+              <label>${biTxt("ไอคอน", "Icon")}</label>
               <select class="adm-select" data-arr="facts" data-idx="${i}" data-key="icon">
                 ${factIcons.map((ic) => `<option value="${ic}" ${f.icon === ic ? "selected" : ""}>${ic}</option>`).join("")}
               </select>
             </div>
             <div class="adm-field">
-              <label>ลิงก์ (ไม่บังคับ)</label>
+              <label>${biTxt("ลิงก์ (ไม่บังคับ)", "Link URL (optional)")}</label>
               <input class="adm-input" type="text" data-arr="facts" data-idx="${i}" data-key="url" value="${esc(f.url || "")}" placeholder="https://..." />
             </div>
           </div>
-          ${fieldBi("หัวข้อ (TH | EN)", `facts.${i}.label`)}
-          ${fieldBi("ข้อความ (TH | EN)", `facts.${i}.value`)}
+          ${fieldBi(biTxt("หัวข้อ (TH | EN)", "Label (TH | EN)"), `facts.${i}.label`)}
+          ${fieldBi(biTxt("ข้อความ (TH | EN)", "Value (TH | EN)"), `facts.${i}.value`)}
         </div>`).join("")}
 
-      <h3 class="adm-section-title">ลิงก์โซเชียล <button type="button" class="btn btn-ghost btn-sm" data-add="socials">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="socials">${biTxt("ลิงก์โซเชียล", "Social Links")} <button type="button" class="btn btn-ghost btn-sm" data-add="socials">${esc(t.add)}</button></h3>
       ${socials.map((s, i) => `
         <div class="adm-card">
+          <div class="adm-card-head">
+            <span>#${i + 1} · ${esc(s.type || "link")}</span>
+            ${cardToolsHtml("socials", i, false)}
+          </div>
           <div class="adm-grid-2">
             <div class="adm-field">
-              <label>ประเภท</label>
+              <label>${biTxt("ประเภท", "Platform")}</label>
               <select class="adm-select" data-arr="socials" data-idx="${i}" data-key="type">
                 ${socialTypes.map((st) => `<option value="${st}" ${s.type === st ? "selected" : ""}>${st}</option>`).join("")}
               </select>
             </div>
             <div class="adm-field">
-              <label>URL <button type="button" class="link-btn" data-del="socials" data-idx="${i}">(${esc(t.remove)})</button></label>
+              <label>URL</label>
               <input class="adm-input" type="url" data-arr="socials" data-idx="${i}" data-key="url" value="${esc(s.url || "")}" placeholder="https://..." />
             </div>
           </div>
@@ -823,16 +915,17 @@
 
   function renderTabAbout() {
     const t = L();
+    const lang = App.getLang();
     const aboutTh = (draft.about?.th || []).join("\n\n");
     const aboutEn = (draft.about?.en || []).join("\n\n");
     const likes = draft.likes || [];
     const stats = draft.stats || [];
 
     return `
-      <h3 class="adm-section-title">ข้อความแนะนำตัว (แยกย่อหน้าด้วยการเว้นบรรทัด)</h3>
+      <h3 class="adm-section-title" data-adm-sec="about">${biTxt("ข้อความแนะนำตัว (แยกย่อหน้าด้วยการเว้นบรรทัด)", "About Bio (separate paragraphs with a blank line)")}</h3>
       <div class="adm-grid-2">
         <div class="adm-field">
-          <label>ภาษาไทย (TH)</label>
+          <label>${biTxt("ภาษาไทย (TH)", "Thai Bio (TH)")}</label>
           <textarea class="adm-textarea" data-about-lang="th">${esc(aboutTh)}</textarea>
         </div>
         <div class="adm-field">
@@ -841,103 +934,111 @@
         </div>
       </div>
 
-      <h3 class="adm-section-title">การ์ดตัวตน / สิ่งที่รัก (Pillars) <button type="button" class="btn btn-ghost btn-sm" data-add="likes">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="likes">${biTxt("การ์ดตัวตน / สิ่งที่รัก (Pillars)", "Identity Pillars")} <button type="button" class="btn btn-ghost btn-sm" data-add="likes">${esc(t.add)}</button></h3>
       ${likes.map((l, i) => `
         <div class="adm-card">
           <div class="adm-card-head">
-            <span>${esc(l.emoji || "🐾")} #${i + 1}</span>
-            <button type="button" class="adm-icon-sm del" data-del="likes" data-idx="${i}">🗑</button>
+            <span>${esc(l.emoji || "🐾")} #${i + 1} · ${esc(biGet(l.title, lang) || "Pillar")}</span>
+            ${cardToolsHtml("likes", i, true)}
           </div>
           <div class="adm-field">
-            <label>อิโมจิ</label>
+            <label>${biTxt("อิโมจิ", "Emoji")}</label>
             <input class="adm-input" type="text" data-arr="likes" data-idx="${i}" data-key="emoji" value="${esc(l.emoji || "")}" />
           </div>
-          ${fieldBi("ชื่อ (TH | EN)", `likes.${i}.title`)}
-          ${fieldBi("คำอธิบาย (TH | EN)", `likes.${i}.text`)}
+          ${fieldBi(biTxt("ชื่อ (TH | EN)", "Title (TH | EN)"), `likes.${i}.title`)}
+          ${fieldBi(biTxt("คำอธิบาย (TH | EN)", "Description (TH | EN)"), `likes.${i}.text`)}
         </div>`).join("")}
 
-      <h3 class="adm-section-title">ตัวเลขสถิติ (Stats) <button type="button" class="btn btn-ghost btn-sm" data-add="stats">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="stats">${biTxt("ตัวเลขสถิติ (Stats)", "Highlight Stats")} <button type="button" class="btn btn-ghost btn-sm" data-add="stats">${esc(t.add)}</button></h3>
       ${stats.map((s, i) => `
         <div class="adm-card">
           <div class="adm-card-head">
-            <span>Stat #${i + 1}</span>
-            <button type="button" class="adm-icon-sm del" data-del="stats" data-idx="${i}">🗑</button>
+            <span>#${i + 1} · ${esc(s.value || "Stat")}</span>
+            ${cardToolsHtml("stats", i, true)}
           </div>
           <div class="adm-field">
-            <label>ตัวเลข / ค่า (เช่น 5+, 99%)</label>
+            <label>${biTxt("ตัวเลข / ค่า (เช่น 5+, 99%)", "Metric Value (e.g. 5+, 99%)")}</label>
             <input class="adm-input" type="text" data-arr="stats" data-idx="${i}" data-key="value" value="${esc(s.value || "")}" />
           </div>
-          ${fieldBi("คำอธิบาย (TH | EN)", `stats.${i}.label`)}
+          ${fieldBi(biTxt("คำอธิบาย (TH | EN)", "Label (TH | EN)"), `stats.${i}.label`)}
         </div>`).join("")}
     `;
   }
 
   function renderTabWork() {
     const t = L();
+    const lang = App.getLang();
     const exp = draft.experience || [];
     const skills = draft.skills || [];
 
     return `
-      <h3 class="adm-section-title">ประสบการณ์ทำงาน <button type="button" class="btn btn-ghost btn-sm" data-add="experience">${esc(t.add)}</button></h3>
+      ${renderFilterBar("work", workFilter)}
+      <h3 class="adm-section-title" data-adm-sec="experience">${biTxt("ประสบการณ์ทำงาน", "Work Experience")} <button type="button" class="btn btn-ghost btn-sm" data-add="experience">${esc(t.add)}</button></h3>
       ${exp.map((x, i) => `
-        <div class="adm-card">
+        <div class="adm-card" data-filter-text="${esc(`${biGet(x.title, "th")} ${biGet(x.title, "en")} ${biGet(x.org, "th")} ${biGet(x.org, "en")} ${(x.tags || []).join(" ")}`.toLowerCase())}">
           <div class="adm-card-head">
-            <span>#${i + 1} · ${esc(biGet(x.title, App.getLang()) || "งาน")}</span>
-            <div class="adm-card-tools">
-              <button type="button" class="adm-icon-sm" data-move="experience" data-idx="${i}" data-dir="-1">${t.up}</button>
-              <button type="button" class="adm-icon-sm" data-move="experience" data-idx="${i}" data-dir="1">${t.down}</button>
-              <button type="button" class="adm-icon-sm del" data-del="experience" data-idx="${i}">🗑</button>
-            </div>
+            <span>#${i + 1} · ${esc(biGet(x.title, lang) || biTxt("งาน", "Role"))}</span>
+            ${cardToolsHtml("experience", i, true)}
           </div>
-          ${fieldBi("ตำแหน่ง (TH | EN)", `experience.${i}.title`)}
-          ${fieldBi("องค์กร / สถานที่ (TH | EN)", `experience.${i}.org`)}
-          ${fieldBi("ช่วงเวลา (เช่น 2566 – ปัจจุบัน | 2023 – Present)", `experience.${i}.period`)}
+          ${fieldBi(biTxt("ตำแหน่ง (TH | EN)", "Job Title (TH | EN)"), `experience.${i}.title`)}
+          ${fieldBi(biTxt("องค์กร / สถานที่ (TH | EN)", "Organization / Workplace (TH | EN)"), `experience.${i}.org`)}
+          ${fieldBi(biTxt("ช่วงเวลา (เช่น 2566 – ปัจจุบัน | 2023 – Present)", "Period (e.g. 2023 – Present)"), `experience.${i}.period`)}
           <label class="adm-check">
             <input type="checkbox" data-arr-bool="experience" data-idx="${i}" data-key="current" ${x.current ? "checked" : ""} />
-            <span>ทำอยู่ในปัจจุบัน (Current)</span>
+            <span>${biTxt("ทำอยู่ในปัจจุบัน (Current)", "Current role")}</span>
           </label>
           <div class="adm-grid-2">
             <div class="adm-field">
-              <label>รายละเอียดผลงาน (ไทย — 1 ข้อต่อ 1 บรรทัด)</label>
+              <label>${biTxt("รายละเอียดผลงาน (ไทย — 1 ข้อต่อ 1 บรรทัด)", "Highlights (TH — 1 bullet per line)")}</label>
               <textarea class="adm-textarea" data-exp-points="${i}" data-bi-lang="th">${esc((x.points?.th || []).join("\n"))}</textarea>
             </div>
             <div class="adm-field">
-              <label>Key Highlights (EN — 1 per line)</label>
+              <label>${biTxt("Key Highlights (EN — 1 per line)", "Key Highlights (EN — 1 per line)")}</label>
               <textarea class="adm-textarea" data-exp-points="${i}" data-bi-lang="en">${esc((x.points?.en || []).join("\n"))}</textarea>
             </div>
           </div>
           <div class="adm-field">
-            <label>แท็ก (คั่นด้วยจุลภาค เช่น Network, Windows Server, Helpdesk)</label>
+            <label>${biTxt("แท็ก (คั่นด้วยจุลภาค เช่น Network, Windows Server, Helpdesk)", "Tags (comma-separated, e.g. Network, IT Support, AI)")}</label>
             <input class="adm-input" type="text" data-arr-tags="experience" data-idx="${i}" value="${esc((x.tags || []).join(", "))}" />
           </div>
         </div>`).join("")}
 
-      <h3 class="adm-section-title">กลุ่มทักษะ <button type="button" class="btn btn-ghost btn-sm" data-add="skills">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="skills">${biTxt("กลุ่มทักษะ", "Skill Groups")} <button type="button" class="btn btn-ghost btn-sm" data-add="skills">${esc(t.add)}</button></h3>
       ${skills.map((g, gi) => `
-        <div class="adm-card">
+        <div class="adm-card" data-filter-text="${esc(`${biGet(g.group, "th")} ${biGet(g.group, "en")} ${(g.items || []).map((it) => `${biGet(it.name, "th")} ${biGet(it.name, "en")}`).join(" ")}`.toLowerCase())}">
           <div class="adm-card-head">
-            <span>Skill Group #${gi + 1}</span>
+            <span>#${gi + 1} · ${esc(biGet(g.group, lang) || biTxt("กลุ่มทักษะ", "Skill Group"))}</span>
             <div class="adm-card-tools">
-              <button type="button" class="adm-icon-sm" data-add-skill="${gi}">+ ทักษะ</button>
-              <button type="button" class="adm-icon-sm del" data-del="skills" data-idx="${gi}">🗑</button>
+              <button type="button" class="adm-icon-sm" data-add-skill="${gi}" title="${esc(biTxt("+ เพิ่มทักษะ", "+ Add skill"))}">+</button>
+              <button type="button" class="adm-icon-sm" data-move="skills" data-idx="${gi}" data-dir="-1" title="${esc(t.up)}">${t.up}</button>
+              <button type="button" class="adm-icon-sm" data-move="skills" data-idx="${gi}" data-dir="1" title="${esc(t.down)}">${t.down}</button>
+              <button type="button" class="adm-icon-sm del" data-del="skills" data-idx="${gi}" title="${esc(t.remove)}">🗑</button>
             </div>
           </div>
-          ${fieldBi("ชื่อกลุ่ม (TH | EN)", `skills.${gi}.group`)}
+          ${fieldBi(biTxt("ชื่อกลุ่ม (TH | EN)", "Group Title (TH | EN)"), `skills.${gi}.group`)}
           ${(g.items || []).map((it, si) => `
             <div class="adm-card">
+              <div class="adm-card-head">
+                <span>${biTxt(`ทักษะ #${si + 1}`, `Skill #${si + 1}`)}</span>
+                <div class="adm-card-tools">
+                  <button type="button" class="adm-icon-sm" data-move-skill="${gi}.${si}" data-dir="-1" title="${esc(t.up)}">${t.up}</button>
+                  <button type="button" class="adm-icon-sm" data-move-skill="${gi}.${si}" data-dir="1" title="${esc(t.down)}">${t.down}</button>
+                  <button type="button" class="adm-icon-sm del" data-del-skill="${gi}.${si}" title="${esc(t.remove)}">🗑</button>
+                </div>
+              </div>
               <div class="adm-grid-2">
                 <div class="adm-field">
-                  <label>ทักษะ #${si + 1} (TH)</label>
+                  <label>${biTxt("ชื่อทักษะ (TH)", "Skill Name (TH)")}</label>
                   <input class="adm-input" type="text" data-skill-bi="${gi}.${si}" data-bi-lang="th" value="${esc(typeof it.name === "object" ? biGet(it.name, "th") : it.name || "")}" />
                 </div>
                 <div class="adm-field">
-                  <label>Skill #${si + 1} (EN) <button type="button" class="link-btn" data-del-skill="${gi}.${si}">(${esc(t.remove)})</button></label>
+                  <label>${biTxt("ชื่อทักษะ (EN)", "Skill Name (EN)")}</label>
                   <input class="adm-input" type="text" data-skill-bi="${gi}.${si}" data-bi-lang="en" value="${esc(typeof it.name === "object" ? biGet(it.name, "en") : it.name || "")}" />
                 </div>
               </div>
               <div class="adm-field">
-                <label>ระดับ 0–100 (ว่าง = ป้ายคำ)</label>
-                <input class="adm-input" type="number" min="0" max="100" data-skill-lvl="${gi}.${si}" value="${typeof it.level === "number" ? it.level : ""}" placeholder="เช่น 85" />
+                <label>${biTxt("ระดับ 0–100 (ว่าง = ป้ายคำ)", "Proficiency 0–100 (blank = chip pill)")}</label>
+                <input class="adm-input" type="number" min="0" max="100" data-skill-lvl="${gi}.${si}" value="${typeof it.level === "number" ? it.level : ""}" placeholder="85" />
               </div>
             </div>`).join("")}
         </div>`).join("")}
@@ -946,6 +1047,7 @@
 
   function renderTabPortfolio() {
     const t = L();
+    const lang = App.getLang();
     const projects = draft.projects || [];
     const gallery = draft.gallery || [];
     const posts = draft.posts || [];
@@ -953,22 +1055,20 @@
     const certs = draft.certifications || [];
 
     return `
-      <h3 class="adm-section-title">แกลเลอรี Showcase & ภาพถ่ายผลงาน (Gallery) <button type="button" class="btn btn-ghost btn-sm" data-add="gallery">${esc(t.add)}</button></h3>
+      ${renderFilterBar("portfolio", portfolioFilter)}
+      <h3 class="adm-section-title" data-adm-sec="gallery">${biTxt("แกลเลอรี Showcase & ภาพถ่ายผลงาน (Gallery)", "Showcase Gallery")} <button type="button" class="btn btn-ghost btn-sm" data-add="gallery">${esc(t.add)}</button></h3>
       ${gallery.map((g, i) => `
-        <div class="adm-card">
+        <div class="adm-card" data-filter-text="${esc(`${biGet(g.tag, "th")} ${biGet(g.tag, "en")} ${biGet(g.title, "th")} ${biGet(g.title, "en")} ${biGet(g.caption, "th")} ${biGet(g.caption, "en")}`.toLowerCase())}">
           <div class="adm-card-head">
-            <span>📷 #${i + 1} · ${esc(biGet(g.title, App.getLang()) || "Showcase")}</span>
-            <div class="adm-card-tools">
-              <button type="button" class="adm-icon-sm" data-move="gallery" data-idx="${i}" data-dir="-1">${t.up}</button>
-              <button type="button" class="adm-icon-sm" data-move="gallery" data-idx="${i}" data-dir="1">${t.down}</button>
-              <button type="button" class="adm-icon-sm del" data-del="gallery" data-idx="${i}">🗑</button>
-            </div>
+            <span>📷 #${i + 1} · ${esc(biGet(g.title, lang) || "Showcase")}</span>
+            ${cardToolsHtml("gallery", i, true)}
           </div>
           <div class="adm-field">
-            <label>ภาพปกหลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF อัตโนมัติ)</label>
+            <label>${biTxt("ภาพปกหลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF อัตโนมัติ)", "Cover Image (URL or upload — EXIF auto-stripped)")}</label>
             <div class="photo-preview-row">
-              ${g.image ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(g.image))}" alt="preview" />` : ""}
+              ${g.image ? `<img class="photo-thumb" src="${esc(resolveSafeImg(g.image))}" alt="preview" />` : ""}
               <input class="adm-input" type="text" data-arr="gallery" data-idx="${i}" data-key="image" value="${esc(g.image || "")}" placeholder="assets/img/..." />
+              ${g.image ? `<button type="button" class="adm-icon-sm del" data-clear-item-img="gallery" data-idx="${i}" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
               <label class="btn btn-ghost btn-sm">
                 ${esc(t.upload_img)}
                 <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-gal="${i}" />
@@ -977,37 +1077,34 @@
             ${renderPresetBar("gallery", "image", i)}
           </div>
           ${renderImgDeck("gallery", i, g)}
-          ${fieldBi("ป้ายหมวด (TH | EN)", `gallery.${i}.tag`)}
-          ${fieldBi("หัวข้อภาพ (TH | EN)", `gallery.${i}.title`)}
-          ${fieldBi("คำอธิบาย (TH | EN)", `gallery.${i}.caption`, true)}
+          ${fieldBi(biTxt("ป้ายหมวด (TH | EN)", "Category Badge (TH | EN)"), `gallery.${i}.tag`)}
+          ${fieldBi(biTxt("หัวข้อภาพ (TH | EN)", "Title (TH | EN)"), `gallery.${i}.title`)}
+          ${fieldBi(biTxt("คำอธิบาย (TH | EN)", "Caption (TH | EN)"), `gallery.${i}.caption`, true)}
         </div>`).join("")}
 
-      <h3 class="adm-section-title">ผลงาน / โปรเจกต์ <button type="button" class="btn btn-ghost btn-sm" data-add="projects">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="projects">${biTxt("ผลงาน / โปรเจกต์", "Projects")} <button type="button" class="btn btn-ghost btn-sm" data-add="projects">${esc(t.add)}</button></h3>
       ${projects.map((p, i) => `
-        <div class="adm-card">
+        <div class="adm-card" data-filter-text="${esc(`${biGet(p.title, "th")} ${biGet(p.title, "en")} ${biGet(p.desc, "th")} ${biGet(p.desc, "en")} ${p.category || ""} ${(p.tags || []).join(" ")}`.toLowerCase())}">
           <div class="adm-card-head">
-            <span>${esc(p.emoji || "🐾")} #${i + 1} · ${esc(biGet(p.title, App.getLang()) || "Project")}</span>
-            <div class="adm-card-tools">
-              <button type="button" class="adm-icon-sm" data-move="projects" data-idx="${i}" data-dir="-1">${t.up}</button>
-              <button type="button" class="adm-icon-sm" data-move="projects" data-idx="${i}" data-dir="1">${t.down}</button>
-              <button type="button" class="adm-icon-sm del" data-del="projects" data-idx="${i}">🗑</button>
-            </div>
+            <span>${esc(p.emoji || "🐾")} #${i + 1} · ${esc(biGet(p.title, lang) || "Project")}</span>
+            ${cardToolsHtml("projects", i, true)}
           </div>
-          ${fieldBi("ชื่อผลงาน (TH | EN)", `projects.${i}.title`)}
-          ${fieldBi("คำอธิบาย (TH | EN)", `projects.${i}.desc`, true)}
+          ${fieldBi(biTxt("ชื่อผลงาน (TH | EN)", "Project Title (TH | EN)"), `projects.${i}.title`)}
+          ${fieldBi(biTxt("คำอธิบาย (TH | EN)", "Description (TH | EN)"), `projects.${i}.desc`, true)}
           <div class="adm-grid-2">
-            <div class="adm-field"><label>ปี</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="year" value="${esc(p.year || "")}" /></div>
-            <div class="adm-field"><label>หมวดหมู่ (ใช้กรอง)</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="category" value="${esc(p.category || "")}" /></div>
+            <div class="adm-field"><label>${biTxt("ปี", "Year")}</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="year" value="${esc(p.year || "")}" /></div>
+            <div class="adm-field"><label>${biTxt("หมวดหมู่ (ใช้กรอง)", "Category (filter key)")}</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="category" value="${esc(p.category || "")}" /></div>
           </div>
           <div class="adm-grid-2">
-            <div class="adm-field"><label>อิโมจิหน้าปก (ถ้าไม่ใส่รูป)</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "🐾")}" /></div>
-            <div class="adm-field"><label>แท็ก (คั่นด้วยจุลภาค)</label><input class="adm-input" type="text" data-arr-tags="projects" data-idx="${i}" value="${esc((p.tags || []).join(", "))}" /></div>
+            <div class="adm-field"><label>${biTxt("อิโมจิหน้าปก (ถ้าไม่ใส่รูป)", "Fallback Emoji (when no image)")}</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "🐾")}" /></div>
+            <div class="adm-field"><label>${biTxt("แท็ก (คั่นด้วยจุลภาค)", "Tags (comma-separated)")}</label><input class="adm-input" type="text" data-arr-tags="projects" data-idx="${i}" value="${esc((p.tags || []).join(", "))}" /></div>
           </div>
           <div class="adm-field">
-            <label>รูปหน้าปก (URL หรืออัปโหลดไฟล์ — ลบ EXIF อัตโนมัติ)</label>
+            <label>${biTxt("รูปหน้าปก (URL หรืออัปโหลดไฟล์ — ลบ EXIF อัตโนมัติ)", "Cover Image (URL or upload — EXIF auto-stripped)")}</label>
             <div class="photo-preview-row">
-              ${p.image ? `<img class="photo-thumb" src="${esc(Sec.safeImgUrl(p.image))}" alt="preview" />` : ""}
+              ${p.image ? `<img class="photo-thumb" src="${esc(resolveSafeImg(p.image))}" alt="preview" />` : ""}
               <input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="image" value="${esc(p.image || "")}" placeholder="assets/img/..." />
+              ${p.image ? `<button type="button" class="adm-icon-sm del" data-clear-item-img="projects" data-idx="${i}" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
               <label class="btn btn-ghost btn-sm">
                 ${esc(t.upload_img)}
                 <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-proj="${i}" />
@@ -1017,47 +1114,49 @@
           </div>
           ${renderImgDeck("projects", i, p)}
           <div class="adm-grid-2">
-            <div class="adm-field"><label>ลิงก์เว็บ (Live URL)</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="url" value="${esc(p.url || "")}" /></div>
-            <div class="adm-field"><label>ลิงก์ซอร์สโค้ด (Repo URL)</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="repo" value="${esc(p.repo || "")}" /></div>
+            <div class="adm-field"><label>${biTxt("ลิงก์เว็บ (Live URL)", "Live Website URL")}</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="url" value="${esc(p.url || "")}" /></div>
+            <div class="adm-field"><label>${biTxt("ลิงก์ซอร์สโค้ด (Repo URL)", "Source Repo URL")}</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="repo" value="${esc(p.repo || "")}" /></div>
           </div>
         </div>`).join("")}
 
-      <h3 class="adm-section-title">บันทึกไอที & บทความ (IT Notes) <button type="button" class="btn btn-ghost btn-sm" data-add="posts">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="posts">${biTxt("บันทึกไอที & บทความ (IT Notes)", "IT Field Notes & Articles")} <button type="button" class="btn btn-ghost btn-sm" data-add="posts">${esc(t.add)}</button></h3>
       ${posts.map((p, i) => `
-        <div class="adm-card">
+        <div class="adm-card" data-filter-text="${esc(`${biGet(p.tag, "th")} ${biGet(p.tag, "en")} ${biGet(p.title, "th")} ${biGet(p.title, "en")} ${biGet(p.body, "th")} ${biGet(p.body, "en")}`.toLowerCase())}">
           <div class="adm-card-head">
-            <span>${esc(p.emoji || "💡")} #${i + 1} · ${esc(biGet(p.title, App.getLang()) || "Note")}</span>
-            <div class="adm-card-tools">
-              <button type="button" class="adm-icon-sm" data-move="posts" data-idx="${i}" data-dir="-1">${t.up}</button>
-              <button type="button" class="adm-icon-sm" data-move="posts" data-idx="${i}" data-dir="1">${t.down}</button>
-              <button type="button" class="adm-icon-sm del" data-del="posts" data-idx="${i}">🗑</button>
-            </div>
+            <span>${esc(p.emoji || "💡")} #${i + 1} · ${esc(biGet(p.title, lang) || "Note")}</span>
+            ${cardToolsHtml("posts", i, true)}
           </div>
           <div class="adm-grid-2">
-            <div class="adm-field"><label>อิโมจิ</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "💡")}" /></div>
-            <div class="adm-field"><label>วันที่ (YYYY-MM-DD)</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="date" value="${esc(p.date || "")}" /></div>
+            <div class="adm-field"><label>${biTxt("อิโมจิ", "Emoji")}</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "💡")}" /></div>
+            <div class="adm-field"><label>${biTxt("วันที่ (YYYY-MM-DD)", "Date (YYYY-MM-DD)")}</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="date" value="${esc(p.date || "")}" /></div>
           </div>
-          ${fieldBi("หมวดหมู่ (TH | EN)", `posts.${i}.tag`)}
-          ${fieldBi("หัวข้อ (TH | EN)", `posts.${i}.title`)}
-          ${fieldBi("เนื้อหา (TH | EN)", `posts.${i}.body`, true)}
+          ${fieldBi(biTxt("หมวดหมู่ (TH | EN)", "Category (TH | EN)"), `posts.${i}.tag`)}
+          ${fieldBi(biTxt("หัวข้อ (TH | EN)", "Title (TH | EN)"), `posts.${i}.title`)}
+          ${fieldBi(biTxt("เนื้อหา (TH | EN)", "Body (TH | EN)"), `posts.${i}.body`, true)}
         </div>`).join("")}
 
-      <h3 class="adm-section-title">การศึกษา <button type="button" class="btn btn-ghost btn-sm" data-add="education">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="education">${biTxt("การศึกษา", "Education")} <button type="button" class="btn btn-ghost btn-sm" data-add="education">${esc(t.add)}</button></h3>
       ${edu.map((e, i) => `
-        <div class="adm-card">
-          <div class="adm-card-head"><span>#${i + 1}</span><button type="button" class="adm-icon-sm del" data-del="education" data-idx="${i}">🗑</button></div>
-          ${fieldBi("วุฒิการศึกษา / สาขา (TH | EN)", `education.${i}.degree`)}
-          ${fieldBi("สถาบัน (TH | EN)", `education.${i}.school`)}
-          ${fieldBi("ช่วงปี (TH | EN)", `education.${i}.period`)}
+        <div class="adm-card" data-filter-text="${esc(`${biGet(e.degree, "th")} ${biGet(e.degree, "en")} ${biGet(e.school, "th")} ${biGet(e.school, "en")}`.toLowerCase())}">
+          <div class="adm-card-head">
+            <span>#${i + 1} · ${esc(biGet(e.degree, lang) || "Education")}</span>
+            ${cardToolsHtml("education", i, true)}
+          </div>
+          ${fieldBi(biTxt("วุฒิการศึกษา / สาขา (TH | EN)", "Degree / Major (TH | EN)"), `education.${i}.degree`)}
+          ${fieldBi(biTxt("สถาบัน (TH | EN)", "Institution (TH | EN)"), `education.${i}.school`)}
+          ${fieldBi(biTxt("ช่วงปี (TH | EN)", "Period (TH | EN)"), `education.${i}.period`)}
         </div>`).join("")}
 
-      <h3 class="adm-section-title">ใบรับรอง / หลักสูตร <button type="button" class="btn btn-ghost btn-sm" data-add="certifications">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="certifications">${biTxt("ใบรับรอง / หลักสูตร", "Certifications & Courses")} <button type="button" class="btn btn-ghost btn-sm" data-add="certifications">${esc(t.add)}</button></h3>
       ${certs.map((c, i) => `
-        <div class="adm-card">
-          <div class="adm-card-head"><span>#${i + 1}</span><button type="button" class="adm-icon-sm del" data-del="certifications" data-idx="${i}">🗑</button></div>
-          ${fieldBi("ชื่อใบรับรอง (TH | EN)", `certifications.${i}.degree`)}
-          ${fieldBi("หน่วยงานที่ออกให้ (TH | EN)", `certifications.${i}.school`)}
-          ${fieldBi("ปีที่ได้รับ (TH | EN)", `certifications.${i}.period`)}
+        <div class="adm-card" data-filter-text="${esc(`${biGet(c.degree, "th")} ${biGet(c.degree, "en")} ${biGet(c.school, "th")} ${biGet(c.school, "en")}`.toLowerCase())}">
+          <div class="adm-card-head">
+            <span>#${i + 1} · ${esc(biGet(c.degree, lang) || "Cert")}</span>
+            ${cardToolsHtml("certifications", i, true)}
+          </div>
+          ${fieldBi(biTxt("ชื่อใบรับรอง (TH | EN)", "Certificate Name (TH | EN)"), `certifications.${i}.degree`)}
+          ${fieldBi(biTxt("หน่วยงานที่ออกให้ (TH | EN)", "Issuer (TH | EN)"), `certifications.${i}.school`)}
+          ${fieldBi(biTxt("ปีที่ได้รับ (TH | EN)", "Year / Period (TH | EN)"), `certifications.${i}.period`)}
         </div>`).join("")}
     `;
   }
@@ -1073,14 +1172,14 @@
       const expTime = Date.parse(sess.expiry);
       const daysLeft = Number.isNaN(expTime) ? 999 : Math.ceil((expTime - Date.now()) / 86400000);
       if (daysLeft <= 7) {
-        expiryWarn = `<div class="adm-warn">⚠️ ${lang === "en" ? `GitHub Token expires in ${Math.max(0, daysLeft)} day(s) (${sess.expiry})` : `GitHub Token จะหมดอายุใน ${Math.max(0, daysLeft)} วัน (${sess.expiry})`}</div>`;
+        expiryWarn = `<div class="adm-warn">⚠️ ${biTxt(`GitHub Token จะหมดอายุใน ${Math.max(0, daysLeft)} วัน (${sess.expiry})`, `GitHub Token expires in ${Math.max(0, daysLeft)} day(s) (${sess.expiry})`)}</div>`;
       }
     }
 
     return `
       ${expiryWarn}
-      <h3 class="adm-section-title">
-        ${lang === "en" ? "System & Asset Health Check" : "ตรวจสอบความสมบูรณ์ระบบ & ไฟล์ภาพ"}
+      <h3 class="adm-section-title" data-adm-sec="health">
+        ${biTxt("ตรวจสอบความสมบูรณ์ระบบ & ไฟล์ภาพ", "System & Asset Health Check")}
         <button type="button" class="btn btn-ghost btn-sm" id="btn-health-check">${esc(healthBusy ? t.health_running : t.run_health)}</button>
       </h3>
       <div class="posture-list" id="health-list">
@@ -1093,10 +1192,10 @@
                 <div><small>${esc(h.detail)}</small></div>
               </div>
             </div>`).join("")
-          : `<p><small>${lang === "en" ? "Click to verify all portfolio images, schema integrity, bilingual fields, and storage." : "กดปุ่มเพื่อตรวจไฟล์ภาพผลงาน โครงสร้างข้อมูล ความครบถ้วน TH/EN และพื้นที่จัดเก็บ"}</small></p>`}
+          : `<p><small>${biTxt("กดปุ่มเพื่อตรวจไฟล์ภาพผลงาน โครงสร้างข้อมูล ความครบถ้วน TH/EN และพื้นที่จัดเก็บ", "Click to verify all portfolio images, schema integrity, bilingual fields, and storage.")}</small></p>`}
       </div>
 
-      <h3 class="adm-section-title">สถานะความปลอดภัยระบบ (Security Posture)</h3>
+      <h3 class="adm-section-title">${biTxt("สถานะความปลอดภัยระบบ (Security Posture)", "Security Posture Overview")}</h3>
       <div class="posture-list">
         ${posture.map((p) => `
           <div class="posture-item">
@@ -1111,13 +1210,13 @@
       <div class="adm-card">
         <div class="adm-grid-2">
           <div class="adm-field">
-            <label>ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน (Auto-Lock)</label>
+            <label>${biTxt("ล็อกอัตโนมัติเมื่อไม่ได้ใช้งาน (Auto-Lock)", "Auto-Lock Idle Timeout")}</label>
             <select class="adm-select" id="idle-select">
-              ${[5, 15, 30, 60].map((m) => `<option value="${m}" ${idleMins === m ? "selected" : ""}>${m} นาที / min</option>`).join("")}
+              ${[5, 15, 30, 60].map((m) => `<option value="${m}" ${idleMins === m ? "selected" : ""}>${m} ${biTxt("นาที", "min")}</option>`).join("")}
             </select>
           </div>
           <div class="adm-field">
-            <label>จัดการเซสชัน</label>
+            <label>${biTxt("จัดการเซสชัน", "Session Controls")}</label>
             <div class="auth-actions">
               ${localMode
                 ? `<button type="button" class="btn btn-primary btn-sm" id="sec-gh-btn">${esc(t.sync_github_btn)}</button>
@@ -1130,17 +1229,17 @@
       </div>
 
       ${!localMode ? `
-      <h3 class="adm-section-title">ตั้งค่า / เปลี่ยนรหัส PIN ของ Vault</h3>
+      <h3 class="adm-section-title">${biTxt("ตั้งค่า / เปลี่ยนรหัส PIN ของ Vault", "Update Vault Master PIN")}</h3>
       <form class="adm-card" id="change-pin-form">
         <div class="adm-grid-2">
-          <div class="adm-field"><label>รหัส PIN ใหม่ (8+ ตัว)</label><input class="adm-input" type="password" id="new-pin-1" minlength="8" required /></div>
-          <div class="adm-field"><label>ยืนยันรหัส PIN</label><input class="adm-input" type="password" id="new-pin-2" minlength="8" required /></div>
+          <div class="adm-field"><label>${biTxt("รหัส PIN ใหม่ (8+ ตัว)", "New PIN (8+ chars)")}</label><input class="adm-input" type="password" id="new-pin-1" minlength="8" required /></div>
+          <div class="adm-field"><label>${biTxt("ยืนยันรหัส PIN", "Confirm New PIN")}</label><input class="adm-input" type="password" id="new-pin-2" minlength="8" required /></div>
         </div>
         <button type="submit" class="btn btn-primary btn-sm">${esc(t.change_pin_btn)}</button>
       </form>
 
       <h3 class="adm-section-title">
-        ประวัติการแก้ไขบน GitHub (Revisions)
+        ${biTxt("ประวัติการแก้ไขบน GitHub (Revisions)", "GitHub Commit History (Revisions)")}
         <button type="button" class="btn btn-ghost btn-sm" id="btn-load-revs">${esc(t.load_revs)}</button>
       </h3>
       <div class="rev-list" id="rev-list">
@@ -1154,11 +1253,11 @@
                   </div>
                   <button type="button" class="btn btn-ghost btn-sm" data-restore-sha="${esc(r.sha)}">${esc(t.restore_rev)}</button>
                 </div>`).join("")
-              : "<p>ไม่พบประวัติ</p>")
-          : `<p><small>กดปุ่ม "${esc(t.load_revs)}" เพื่อดูรายการบันทึกย้อนหลังและกู้คืนข้อมูล</small></p>`}
+              : `<p>${biTxt("ไม่พบประวัติ", "No commit history found")}</p>`)
+          : `<p><small>${biTxt(`กดปุ่ม "${t.load_revs}" เพื่อดูรายการบันทึกย้อนหลังและกู้คืนข้อมูล`, `Click "${t.load_revs}" to view commit history and rollback.`)}</small></p>`}
       </div>` : ""}
 
-      <h3 class="adm-section-title">สำรอง / นำเข้าข้อมูล JSON</h3>
+      <h3 class="adm-section-title">${biTxt("สำรอง / นำเข้าข้อมูล JSON", "Backup & Restore (.json)")}</h3>
       <div class="auth-actions">
         <button type="button" class="btn btn-ghost btn-sm" id="btn-export-json">${esc(t.export_json)}</button>
         <label class="btn btn-ghost btn-sm">
@@ -1172,6 +1271,7 @@
   function renderStudio() {
     if (!studioOpen) return;
     let backdrop = $("#studio-backdrop");
+    const isNew = !backdrop;
     if (!backdrop) {
       backdrop = document.createElement("div");
       backdrop.id = "studio-backdrop";
@@ -1221,6 +1321,7 @@
         </footer>
       </div>`;
 
+    if (isNew && typeof App.openModal === "function") App.openModal(backdrop, $(".studio-tabs button", backdrop));
     backdrop.onclick = (e) => { if (e.target === backdrop) closeStudio(); };
     $("#studio-close", backdrop).onclick = closeStudio;
     if ($("#studio-lock", backdrop)) $("#studio-lock", backdrop).onclick = () => { GH.lockSession("manual"); closeStudio(); };
@@ -1334,6 +1435,53 @@
       };
     });
 
+    // Live card filter bar (Work & Portfolio tabs)
+    const applyFilter = (q) => {
+      const query = String(q || "").trim().toLowerCase();
+      $$(".adm-card[data-filter-text]", body).forEach((card) => {
+        const hay = card.dataset.filterText || "";
+        card.hidden = Boolean(query && !hay.includes(query));
+      });
+      $$("[data-filter-clear]", body).forEach((b) => { b.hidden = !query; });
+    };
+    $$("[data-studio-filter]", body).forEach((inp) => {
+      applyFilter(inp.value);
+      inp.oninput = () => {
+        if (inp.dataset.studioFilter === "work") workFilter = inp.value;
+        else portfolioFilter = inp.value;
+        applyFilter(inp.value);
+      };
+    });
+    $$("[data-filter-clear]", body).forEach((b) => {
+      b.onclick = () => {
+        const tabId = b.dataset.filterClear;
+        if (tabId === "work") workFilter = "";
+        else portfolioFilter = "";
+        const inp = $(`[data-studio-filter="${tabId}"]`, body);
+        if (inp) { inp.value = ""; inp.focus(); }
+        applyFilter("");
+      };
+    });
+
+    // Clear image controls
+    $$("[data-clear-img]", body).forEach((b) => {
+      b.onclick = () => {
+        setByPath(draft, b.dataset.clearImg, "");
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-clear-item-img]", body).forEach((b) => {
+      b.onclick = () => {
+        const item = draft[b.dataset.clearItemImg]?.[Number(b.dataset.idx)];
+        if (!item) return;
+        const oldCover = item.image;
+        const rest = (Array.isArray(item.images) ? item.images : []).filter((u) => u && u !== oldCover);
+        item.image = rest[0] || "";
+        item.images = rest;
+        commitDraftChange(true);
+      };
+    });
+
     // Skills items (bilingual TH | EN preserved)
     $$("[data-skill-bi]", body).forEach((el) => {
       el.oninput = () => {
@@ -1364,15 +1512,26 @@
         commitDraftChange(true);
       };
     });
+    $$("[data-move-skill]", body).forEach((b) => {
+      b.onclick = () => {
+        const [gi, si] = b.dataset.moveSkill.split(".").map(Number);
+        const list = draft.skills?.[gi]?.items;
+        if (Array.isArray(list)) {
+          moveItem(list, si, Number(b.dataset.dir));
+          commitDraftChange(true);
+        }
+      };
+    });
     $$("[data-del-skill]", body).forEach((b) => {
       b.onclick = () => {
+        if (!confirm(L().confirm_del)) return;
         const [gi, si] = b.dataset.delSkill.split(".").map(Number);
         draft.skills[gi].items.splice(si, 1);
         commitDraftChange(true);
       };
     });
 
-    // Add / Delete / Move array items
+    // Add / Duplicate / Delete / Move array items
     const defaults = {
       facts: () => ({ icon: "heart", label: { th: "หัวข้อ", en: "Label" }, value: { th: "ข้อมูล", en: "Value" }, url: "" }),
       socials: () => ({ type: "website", url: "https://" }),
@@ -1395,8 +1554,20 @@
         commitDraftChange(true);
       };
     });
+    $$("[data-dup]", body).forEach((b) => {
+      b.onclick = () => {
+        const k = b.dataset.dup;
+        const idx = Number(b.dataset.idx);
+        const arr = draft[k];
+        if (!Array.isArray(arr) || !arr[idx]) return;
+        arr.splice(idx + 1, 0, JSON.parse(JSON.stringify(arr[idx])));
+        commitDraftChange(true);
+        App.toast(`✓ ${L().dup}`);
+      };
+    });
     $$("[data-del]", body).forEach((b) => {
       b.onclick = () => {
+        if (!confirm(L().confirm_del)) return;
         const k = b.dataset.del;
         draft[k].splice(Number(b.dataset.idx), 1);
         commitDraftChange(true);
@@ -1447,21 +1618,24 @@
         const scope = inp.dataset.deckUpload;
         const idx = Number(inp.dataset.deckIdx);
         const item = draft[scope]?.[idx];
-        if (!item) return;
+        if (!item) { inp.value = ""; return; }
         App.toast(L().uploading);
         try {
           const list = ensureImagesList(item);
+          let added = 0;
           for (const f of files.slice(0, 6)) {
             if (list.length >= 8) break;
             const res = await handleSingleFile(f, `${scope}-${idx + 1}`, 1000);
-            if (!list.includes(res.url)) list.push(res.url);
+            if (!list.includes(res.url)) { list.push(res.url); added++; }
           }
           item.images = list;
           if (!item.image && list.length) item.image = list[0];
           commitDraftChange(true);
-          App.toast(`✓ ${files.length} image(s) added`);
+          App.toast(added ? L().added_imgs.replace("{n}", added) : L().deck_full);
         } catch (err) {
           App.toast(err.message || "Upload failed");
+        } finally {
+          inp.value = "";
         }
       };
     });
@@ -1471,9 +1645,9 @@
         const idx = Number(b.dataset.deckIdx);
         const item = draft[scope]?.[idx];
         if (!item) return;
-        const raw = prompt(App.getLang() === "en" ? "Enter image URL or assets/img/... path:" : "ใส่ URL รูปภาพ หรือ path เช่น assets/img/...:");
+        const raw = prompt(biTxt("ใส่ URL รูปภาพ หรือ path เช่น assets/img/...:", "Enter image URL or assets/img/... path:"));
         const safe = Sec.safeImgUrl(raw || "");
-        if (!safe) { if (raw) App.toast("Invalid image URL"); return; }
+        if (!safe) { if (raw) App.toast(biTxt("URL รูปภาพไม่ถูกต้อง", "Invalid image URL")); return; }
         const list = ensureImagesList(item);
         if (!list.includes(safe) && list.length < 8) list.push(safe);
         item.images = list;
@@ -1508,6 +1682,7 @@
     });
     $$("[data-deck-del]", body).forEach((b) => {
       b.onclick = () => {
+        if (!confirm(L().confirm_del_img)) return;
         const item = draft[b.dataset.deckDel]?.[Number(b.dataset.deckIdx)];
         if (!item) return;
         const list = ensureImagesList(item);
@@ -1531,6 +1706,8 @@
           App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
           App.toast(err.message || "Upload failed");
+        } finally {
+          inp.value = "";
         }
       };
     });
@@ -1550,6 +1727,8 @@
           App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
           App.toast(err.message || "Upload failed");
+        } finally {
+          inp.value = "";
         }
       };
     });
@@ -1569,6 +1748,8 @@
           App.toast(`✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
         } catch (err) {
           App.toast(err.message || "Upload failed");
+        } finally {
+          inp.value = "";
         }
       };
     });
@@ -1674,6 +1855,7 @@
           commitDraftChange(true);
           App.toast("✓ Imported into draft");
         } catch (err) { App.toast("Invalid JSON file"); }
+        finally { impInp.value = ""; }
       };
     }
   }
@@ -1686,9 +1868,12 @@
   async function uploadPendingDataUrls(profObj) {
     const next = JSON.parse(JSON.stringify(profObj));
     const isDataImg = (s) => /^data:image\/(webp|png|jpeg);base64,/i.test(String(s || ""));
+    const uploadedMap = new Map();
     const mapUrl = async (val, prefix) => {
       if (!isDataImg(val)) return val;
+      if (uploadedMap.has(val)) return uploadedMap.get(val);
       const up = await GH.uploadDataUrlAsset(val, prefix);
+      uploadedMap.set(val, up.path);
       App.setTempImage(up.path, up.previewDataUrl);
       return up.path;
     };
@@ -1790,9 +1975,37 @@
       e.preventDefault();
       openAuthModal();
     }
-    if (e.key === "Escape") {
-      if (studioOpen) closeStudio();
-      else if (authOpen) closeAuthModal();
+  });
+
+  window.addEventListener("studio:modal-closed", (e) => {
+    if (e.detail?.id === "studio-backdrop") {
+      studioOpen = false;
+      $("#studio-backdrop")?.remove();
+      updateAdminChrome();
+    } else if (e.detail?.id === "auth-modal") {
+      stopLockoutTimer();
+      authOpen = false;
+      $("#auth-modal")?.remove();
+    }
+  });
+
+  window.addEventListener("studio:open", (e) => {
+    const reqTab = e.detail?.tab || "general";
+    const reqSec = e.detail?.sec || "";
+    activeTab = reqTab;
+    if (GH.isAuthenticated()) openStudio(false);
+    else if ((Sec.hasLocalProfile && Sec.hasLocalProfile()) || localMode) openStudio(true);
+    else { openAuthModal(); return; }
+    if (reqSec) {
+      requestAnimationFrame(() => {
+        const target = $(`[data-adm-sec="${reqSec}"]`, $("#studio-body"));
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          target.classList.remove("is-target");
+          void target.offsetWidth;
+          target.classList.add("is-target");
+        }
+      });
     }
   });
 

@@ -62,7 +62,9 @@
     [3, 55, 15, 1, [6, 22]],
     [4, 80, 20, 1, [6, 26]],
     [5, 108, 26, 1, [6, 30]],
-    [6, 136, 18, 2, [6, 18, 34]],
+    [6, 136, 18, 2, [6, 34]],
+    [7, 156, 20, 2, [6, 22, 38]],
+    [8, 194, 24, 2, [6, 24, 42]],
   ];
 
   function encodeQrMatrix(text) {
@@ -132,16 +134,31 @@
         }
       }
     }
-    setFixed(size - 8, 8, 1);
 
-    // Reserve format areas
+    // Reserve format areas, then set mandatory dark module at (size - 8, 8)
     for (let i = 0; i < 9; i++) {
       if (!fixed[8][i]) setFixed(8, i, 0);
       if (!fixed[i][8]) setFixed(i, 8, 0);
     }
     for (let i = size - 8; i < size; i++) {
-      setFixed(8, i, 0);
-      setFixed(i, 8, 0);
+      if (!fixed[8][i]) setFixed(8, i, 0);
+      if (!fixed[i][8]) setFixed(i, 8, 0);
+    }
+    setFixed(size - 8, 8, 1);
+
+    // Reserve & populate 18-bit BCH(18, 6) version info blocks for Version 7+
+    if (ver >= 7) {
+      let v = ver << 12;
+      const vGen = 0b1111100100101;
+      for (let i = 17; i >= 12; i--) if ((v >> i) & 1) v ^= vGen << (i - 12);
+      const verBits = (ver << 12) | v;
+      for (let i = 0; i < 18; i++) {
+        const bit = (verBits >> i) & 1;
+        const r = Math.floor(i / 3);
+        const c = size - 11 + (i % 3);
+        setFixed(r, c, bit);
+        setFixed(c, r, bit);
+      }
     }
 
     // Place data bits (zigzag upward/downward)
@@ -163,7 +180,7 @@
       up = !up;
     }
 
-    // Try mask 0 ((r + c) % 2 === 0) and write ECC-L format bits (15-bit BCH)
+    // Evaluate masks 0..3 and write ECC-L format bits (15-bit BCH)
     const fmt = (maskId) => {
       const data5 = (0b01 << 3) | maskId; // ECC L = 01
       let d = data5 << 10;
@@ -217,7 +234,7 @@
 
   function drawQrCanvas(canvas, text, fg = "#2a1810", bg = "#ffffff") {
     const matrix = encodeQrMatrix(text);
-    const quiet = 3;
+    const quiet = 4;
     const n = matrix.length + quiet * 2;
     const px = 220;
     const scale = Math.max(4, Math.floor(px / n));
@@ -260,13 +277,19 @@
     return lines.join("\r\n");
   }
 
+  const resolveImg = (u) => (typeof App.resolveImg === "function" ? App.resolveImg(u) : Sec.safeImgUrl(u));
+  const slugifyName = (P) => {
+    const raw = (P?.name && (P.name.en || P.name.th)) || P?.initials || "Profile";
+    return String(raw).trim().replace(/[^a-zA-Z0-9\u0E00-\u0E7F]+/g, "-").replace(/^-+|-+$/g, "") || "Profile";
+  };
+
   function downloadVCard() {
     const vcf = buildVCard();
     const blob = new Blob([vcf], { type: "text/vcard;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "Somrak-Didsala.vcf";
+    a.download = `${slugifyName(App.getProfile())}.vcf`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -285,16 +308,17 @@
     $("#bc-line").textContent = P.contact?.line || "-";
 
     const av = $("#bc-avatar");
-    if (P.photo && Sec.safeImgUrl(P.photo)) {
+    const photoUrl = resolveImg(P.photo);
+    if (photoUrl) {
       av.hidden = false;
-      av.innerHTML = `<img src="${esc(Sec.safeImgUrl(P.photo))}" alt="${esc(t(P.name))}">`;
+      av.innerHTML = `<img src="${esc(photoUrl)}" alt="${esc(t(P.name))}">`;
     } else {
       av.hidden = true;
     }
 
     drawQrCanvas($("#bc-qr"), location.href.split("#")[0]);
-    modal.hidden = false;
-    $("#bc-close").focus();
+    if (typeof App.openModal === "function") App.openModal(modal, $("#bc-close"));
+    else { modal.hidden = false; $("#bc-close")?.focus(); }
   }
 
   /* =========================================================
@@ -366,16 +390,21 @@
     avBg.addColorStop(1, "#1867b8");
     ctx.fillStyle = avBg;
     ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
-    if (P.photo && Sec.safeImgUrl(P.photo)) {
+    const resumePhotoUrl = resolveImg(P.photo);
+    if (resumePhotoUrl) {
       try {
         const img = await new Promise((res, rej) => {
           const im = new Image();
           im.crossOrigin = "anonymous";
           im.onload = () => res(im);
           im.onerror = rej;
-          im.src = Sec.safeImgUrl(P.photo);
+          im.src = resumePhotoUrl;
         });
-        ctx.drawImage(img, avCx - avR, avCy - avR, avR * 2, avR * 2);
+        const nw = img.naturalWidth || 1, nh = img.naturalHeight || 1;
+        const side = Math.min(nw, nh);
+        const sx = Math.max(0, (nw - side) / 2);
+        const sy = Math.max(0, (nh - side) * 0.25);
+        ctx.drawImage(img, sx, sy, side, side, avCx - avR, avCy - avR, avR * 2, avR * 2);
       } catch (e) {}
     }
     ctx.restore();
@@ -523,15 +552,15 @@
     }
 
     const pngUrl = canvas.toDataURL("image/png");
-    const filename = `Somrak-Didsala-Resume-${lang.toUpperCase()}.png`;
+    const filename = `${slugifyName(P)}-Resume-${lang.toUpperCase()}.png`;
     const modal = $("#resume-modal");
     if (modal) {
       $("#rm-img").src = pngUrl;
       const dl = $("#rm-download");
       dl.href = pngUrl;
       dl.setAttribute("download", filename);
-      modal.hidden = false;
-      $("#rm-close").focus();
+      if (typeof App.openModal === "function") App.openModal(modal, $("#rm-close"));
+      else { modal.hidden = false; $("#rm-close")?.focus(); }
     } else {
       const link = document.createElement("a");
       link.download = filename;
@@ -544,6 +573,13 @@
   /* =========================================================
      4. Command Palette (Ctrl+K)
      ========================================================= */
+  function jumpToSection(sel) {
+    const target = $(sel);
+    if (!target) return;
+    target.scrollIntoView({ behavior: "smooth", block: "start" });
+    try { history.replaceState(null, "", sel); } catch (e) {}
+  }
+
   function getCmdItems() {
     const P = App.getProfile();
     const lang = App.getLang();
@@ -558,23 +594,26 @@
       { icon: document.documentElement.dataset.style === "formal" ? "🐾" : "💼", label: document.documentElement.dataset.style === "formal" ? u.style_to_cute : u.style_to_formal, sub: "Theme Style", run: () => $("#style-toggle")?.click() },
       { icon: "🌗", label: lang === "en" ? "Toggle Light / Dark Mode" : "สลับโหมดกลางวัน / กลางคืน", sub: "Theme", run: () => $("#theme-toggle")?.click() },
       { icon: "🌐", label: lang === "en" ? "Switch to Thai (TH)" : "สลับเป็นภาษาอังกฤษ (EN)", sub: "Language", run: () => $(lang === "en" ? "#lang-th" : "#lang-en")?.click() },
-      { icon: "🔐", label: u.admin_btn, sub: "GitHub CMS", run: () => $("#admin-btn")?.click() },
+      { icon: "🔐", label: document.body.classList.contains("is-editing") ? (u.admin_unlocked || u.admin_btn) : u.admin_btn, sub: "GitHub CMS / Studio", run: () => $("#admin-btn")?.click() },
     ];
 
     for (const x of P.experience || []) {
-      cmds.push({ icon: "💼", label: t(x.title), sub: `${t(x.org)} · ${t(x.period)}`, run: () => location.hash = "#experience" });
+      cmds.push({ icon: "💼", label: t(x.title), sub: `${t(x.org)} · ${t(x.period)}`, run: () => jumpToSection("#experience") });
     }
     for (const g of P.skills || []) {
-      for (const s of g.items || []) cmds.push({ icon: "⚡", label: t(s.name), sub: t(g.group), run: () => location.hash = "#skills" });
+      for (const s of g.items || []) cmds.push({ icon: "⚡", label: t(s.name), sub: t(g.group), run: () => jumpToSection("#skills") });
+    }
+    for (const pr of P.projects || []) {
+      cmds.push({ icon: "🚀", label: t(pr.title), sub: (pr.tags || []).slice(0, 3).join(" · ") || "Project", run: () => jumpToSection("#projects") });
     }
     for (const gl of P.gallery || []) {
-      cmds.push({ icon: "📸", label: t(gl.title), sub: t(gl.tag) || "Showcase", run: () => location.hash = "#gallery-grid" });
+      cmds.push({ icon: "📸", label: t(gl.title), sub: t(gl.tag) || "Showcase", run: () => jumpToSection("#gallery-grid") });
     }
     for (const e of P.education || []) {
-      cmds.push({ icon: "🎓", label: t(e.degree), sub: t(e.school), run: () => location.hash = "#education" });
+      cmds.push({ icon: "🎓", label: t(e.degree), sub: t(e.school), run: () => jumpToSection("#education") });
     }
     for (const post of P.posts || []) {
-      cmds.push({ icon: post.emoji || "💡", label: t(post.title), sub: t(post.tag), run: () => location.hash = "#notes" });
+      cmds.push({ icon: post.emoji || "💡", label: t(post.title), sub: t(post.tag), run: () => jumpToSection("#notes") });
     }
     return cmds;
   }
@@ -608,19 +647,29 @@
     inp.placeholder = u.cmd_placeholder;
     inp.value = "";
     renderCmdResults("");
-    modal.hidden = false;
-    inp.focus();
+    if (typeof App.openModal === "function") App.openModal(modal, inp);
+    else { modal.hidden = false; inp.focus(); }
   }
-  function closeCmd() { const m = $("#cmd-modal"); if (m) m.hidden = true; }
+  function closeCmd() {
+    const m = $("#cmd-modal");
+    if (!m) return;
+    if (typeof App.closeModal === "function") App.closeModal(m);
+    else m.hidden = true;
+  }
+  const closeModalEl = (m) => {
+    if (!m) return;
+    if (typeof App.closeModal === "function") App.closeModal(m);
+    else m.hidden = true;
+  };
 
   /* ---------- wire UI ---------- */
   $("#cta-cv-png")?.addEventListener("click", exportResumePng);
-  $("#rm-close")?.addEventListener("click", () => ($("#resume-modal").hidden = true));
-  $("#rm-print")?.addEventListener("click", () => { $("#resume-modal").hidden = true; window.print(); });
-  $("#resume-modal")?.addEventListener("click", (e) => { if (e.target === $("#resume-modal")) $("#resume-modal").hidden = true; });
+  $("#rm-close")?.addEventListener("click", () => closeModalEl($("#resume-modal")));
+  $("#rm-print")?.addEventListener("click", () => { closeModalEl($("#resume-modal")); window.print(); });
+  $("#resume-modal")?.addEventListener("click", (e) => { if (e.target === $("#resume-modal")) closeModalEl($("#resume-modal")); });
   $("#cta-card")?.addEventListener("click", openBusinessCard);
-  $("#bc-close")?.addEventListener("click", () => ($("#card-modal").hidden = true));
-  $("#card-modal")?.addEventListener("click", (e) => { if (e.target === $("#card-modal")) $("#card-modal").hidden = true; });
+  $("#bc-close")?.addEventListener("click", () => closeModalEl($("#card-modal")));
+  $("#card-modal")?.addEventListener("click", (e) => { if (e.target === $("#card-modal")) closeModalEl($("#card-modal")); });
   $("#bc-vcf")?.addEventListener("click", downloadVCard);
   $("#bc-copy-line")?.addEventListener("click", async () => {
     const line = App.getProfile().contact?.line || "";
@@ -629,6 +678,11 @@
   });
 
   $("#cmd-btn")?.addEventListener("click", openCmd);
+  $("#nav-cmd-btn")?.addEventListener("click", () => {
+    $("#site-nav")?.classList.remove("is-open");
+    $("#nav-toggle")?.setAttribute("aria-expanded", "false");
+    openCmd();
+  });
   $("#cmd-close")?.addEventListener("click", closeCmd);
   $("#cmd-modal")?.addEventListener("click", (e) => { if (e.target === $("#cmd-modal")) closeCmd(); });
   $("#cmd-input")?.addEventListener("input", (e) => renderCmdResults(e.target.value));
@@ -645,12 +699,6 @@
       e.preventDefault();
       if ($("#cmd-modal")?.hidden) openCmd();
       else closeCmd();
-    }
-    if (e.key === "Escape") {
-      closeCmd();
-      if ($("#card-modal")) $("#card-modal").hidden = true;
-      if ($("#resume-modal")) $("#resume-modal").hidden = true;
-      if ($("#gallery-modal")) $("#gallery-modal").hidden = true;
     }
     if (!$("#cmd-modal")?.hidden && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter")) {
       const items = Array.from($("#cmd-results").querySelectorAll(".cmd-item"));
