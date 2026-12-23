@@ -222,6 +222,55 @@
             school: bi(c?.school, 180),
           })).filter((c) => c.degree.th || c.degree.en)
         : [],
+      heroCard: (() => {
+        const hc = src.heroCard && typeof src.heroCard === "object" ? src.heroCard : {};
+        const validFrame = new Set(["rainbow", "cyber", "gold", "pastel", "minimal"]);
+        const validFx = new Set(["default", "pets", "tech", "cyber", "celebrate"]);
+        const validPill = new Set(["teal", "amber", "coral", "pink", "sky", "violet"]);
+        const out = {
+          ribbon: bi(hc.ribbon, 80),
+          bubbles: biArr(hc.bubbles, 12, 180),
+          frameStyle: validFrame.has(hc.frameStyle) ? hc.frameStyle : "rainbow",
+          fxPack: validFx.has(hc.fxPack) ? hc.fxPack : "default",
+          showVerified: hc.showVerified !== false,
+          showGreetingCount: hc.showGreetingCount !== false,
+          nowEmoji: str(hc.nowEmoji || "", 8),
+          nowLabel: bi(hc.nowLabel, 120),
+          extraLinks: Array.isArray(hc.extraLinks)
+            ? hc.extraLinks.slice(0, 4).map((l) => ({
+                emoji: str(l?.emoji || "🔗", 8),
+                label: bi(l?.label, 48),
+                url: safeInputUrl(l?.url),
+              })).filter((l) => (l.label.th || l.label.en) && l.url)
+            : [],
+        };
+        if (Array.isArray(hc.badges)) {
+          out.badges = hc.badges.slice(0, 6).map((b) => ({
+            emoji: str(b?.emoji || "✨", 8),
+            text: bi(b?.text, 40),
+            color: validPill.has(b?.color) ? b.color : "amber",
+          })).filter((b) => b.text.th || b.text.en || b.emoji);
+        }
+        return out;
+      })(),
+      customBlocks: Array.isArray(src.customBlocks)
+        ? src.customBlocks.slice(0, 12).map((b) => {
+            const validType = new Set(["highlight", "announcement", "photo", "link", "quote"]);
+            const validAccent = new Set(["coral", "teal", "amber", "pink", "sky"]);
+            return {
+              id: str(b?.id || "", 32).replace(/[^a-z0-9_-]/gi, ""),
+              type: validType.has(b?.type) ? b.type : "highlight",
+              accent: validAccent.has(b?.accent) ? b.accent : "coral",
+              emoji: str(b?.emoji || "✨", 8),
+              badge: bi(b?.badge, 40),
+              title: bi(b?.title, 140),
+              body: bi(b?.body, 600),
+              image: safeImgUrl(b?.image),
+              btnText: bi(b?.btnText, 48),
+              btnUrl: safeInputUrl(b?.btnUrl),
+            };
+          }).filter((b) => b.title.th || b.title.en || b.body.th || b.body.en || b.image)
+        : [],
       updatedAt: str(src.updatedAt || "", 40),
     };
     return clean;
@@ -534,6 +583,7 @@
     add(profObj.altPhoto);
     (profObj.projects || []).forEach((p) => { add(p?.image); (p?.images || []).forEach(add); });
     (profObj.gallery || []).forEach((g) => { add(g?.image); (g?.images || []).forEach(add); });
+    (profObj.customBlocks || []).forEach((b) => { add(b?.image); });
     return refs;
   }
 
@@ -587,6 +637,9 @@
       g.image = await conv(g.image);
       g.images = (await Promise.all((g.images || []).map(conv))).filter(Boolean);
     }
+    for (const b of clone.customBlocks || []) {
+      b.image = await conv(b.image);
+    }
     return clone;
   }
 
@@ -615,6 +668,10 @@
       const g = clone.gallery[i];
       g.image = await conv(g.image, `gallery-${i + 1}`);
       g.images = await Promise.all((g.images || []).map((u) => conv(u, `gallery-${i + 1}`)));
+    }
+    for (let i = 0; i < (clone.customBlocks || []).length; i++) {
+      const b = clone.customBlocks[i];
+      b.image = await conv(b.image, `widget-${i + 1}`);
     }
     return clone;
   }

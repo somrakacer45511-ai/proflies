@@ -45,11 +45,16 @@
       show: "แสดง",
       hide: "ซ่อน",
       studio_title: "ระบบจัดการข้อมูลโปรไฟล์",
+      tab_card: "🎨 การ์ด & ลูกเล่น",
       tab_general: "ทั่วไป & ติดต่อ",
       tab_about: "เกี่ยวกับ & สถิติ",
       tab_work: "งาน & ทักษะ",
       tab_portfolio: "ผลงาน & การศึกษา",
       tab_security: "ความปลอดภัย & ประวัติ",
+      ease_btn_on: "⚡ โหมดใช้ง่าย (ภาษาเดียว)",
+      ease_btn_off: "🌐 โหมด 2 ภาษา (TH | EN)",
+      ease_desc_on: "กำลังแก้ไขแบบภาษาเดียวที่ใช้งานง่าย (ซิงก์ช่องว่างให้อัตโนมัติ)",
+      ease_desc_off: "กำลังแสดงช่องกรอก ไทย | อังกฤษ คู่กันทั้งหมด",
       dirty: "มีข้อมูลที่ยังไม่ได้บันทึกขึ้น GitHub",
       synced: "ข้อมูลตรงกับ GitHub แล้ว ✓",
       discard: "ยกเลิกการแก้",
@@ -178,11 +183,16 @@
       show: "Show",
       hide: "Hide",
       studio_title: "Profile CMS Studio",
+      tab_card: "🎨 Card & Extras",
       tab_general: "General & Contact",
       tab_about: "About & Stats",
       tab_work: "Work & Skills",
       tab_portfolio: "Projects & Edu",
       tab_security: "Security & History",
+      ease_btn_on: "⚡ Easy Mode (Single Lang)",
+      ease_btn_off: "🌐 Bilingual (TH | EN)",
+      ease_desc_on: "Editing in 1 clean language (auto-syncs empty fields)",
+      ease_desc_off: "Showing both Thai & English side-by-side inputs",
       dirty: "Unsaved changes (live preview active)",
       synced: "Synced with GitHub ✓",
       discard: "Discard",
@@ -317,7 +327,8 @@
   let authTab = "login";
   let studioOpen = false;
   let localMode = false;
-  let activeTab = "general";
+  let activeTab = "card";
+  let easyMode = true;
   let draft = null;
   let baselineJson = "";
   let forceTokenSetup = false;
@@ -986,12 +997,20 @@
     const val = getByPath(draft, path);
     const th = biGet(val, "th");
     const en = biGet(val, "en");
-    const tag = multiline ? "textarea" : "input";
     const cls = multiline ? "adm-textarea" : "adm-input";
-    const inp = (l, v) =>
+    const inp = (l, v, ph = l.toUpperCase()) =>
       multiline
-        ? `<textarea class="${cls}" data-bi-path="${esc(path)}" data-bi-lang="${l}" placeholder="${l.toUpperCase()}">${esc(v)}</textarea>`
-        : `<input class="${cls}" type="text" data-bi-path="${esc(path)}" data-bi-lang="${l}" value="${esc(v)}" placeholder="${l.toUpperCase()}" />`;
+        ? `<textarea class="${cls}" data-bi-path="${esc(path)}" data-bi-lang="${l}" placeholder="${esc(ph)}">${esc(v)}</textarea>`
+        : `<input class="${cls}" type="text" data-bi-path="${esc(path)}" data-bi-lang="${l}" value="${esc(v)}" placeholder="${esc(ph)}" />`;
+    if (easyMode) {
+      const al = App.getLang();
+      const singleLabel = String(label || "").replace(/\s*\(TH\s*\|\s*EN\)/i, "");
+      const v = biGet(val, al) || biGet(val, al === "en" ? "th" : "en");
+      return `<div class="adm-field">
+        <label>${esc(singleLabel)}</label>
+        ${inp(al, v, al === "en" ? "Type in English..." : "พิมพ์ข้อความ...")}
+      </div>`;
+    }
     return `<div class="adm-field">
       <label>${esc(label)}</label>
       <div class="adm-grid-2">
@@ -1096,6 +1115,7 @@
     if (safeProf.altPhoto) imgs.add(safeProf.altPhoto);
     (safeProf.projects || []).forEach((p) => { if (p.image) imgs.add(p.image); (p.images || []).forEach((u) => imgs.add(u)); });
     (safeProf.gallery || []).forEach((g) => { if (g.image) imgs.add(g.image); (g.images || []).forEach((u) => imgs.add(u)); });
+    (safeProf.customBlocks || []).forEach((b) => { if (b.image) imgs.add(b.image); });
     const imgArr = Array.from(imgs);
     let broken = [];
     await Promise.all(imgArr.map((src) => new Promise((resolve) => {
@@ -1127,6 +1147,14 @@
     (safeProf.posts || []).forEach((p) => { chkBi(p.tag); chkBi(p.title); chkBi(p.body); });
     (safeProf.education || []).forEach((e) => { chkBi(e.degree); chkBi(e.school); chkBi(e.period); });
     (safeProf.certifications || []).forEach((c) => { chkBi(c.degree); chkBi(c.school); chkBi(c.period); });
+    if (safeProf.heroCard) {
+      chkBi(safeProf.heroCard.ribbon);
+      chkBi(safeProf.heroCard.nowLabel);
+      (safeProf.heroCard.badges || []).forEach((b) => chkBi(b.text));
+      (safeProf.heroCard.bubbles || []).forEach((b) => chkBi(b));
+      (safeProf.heroCard.extraLinks || []).forEach((l) => chkBi(l.label));
+    }
+    (safeProf.customBlocks || []).forEach((b) => { chkBi(b.badge); chkBi(b.title); chkBi(b.body); chkBi(b.btnText); });
     checks.push({
       ok: missEn === 0,
       label: lang === "en" ? "Bilingual Coverage (TH / EN)" : "ความครบถ้วนสองภาษา (TH / EN)",
@@ -1177,7 +1205,408 @@
     </div>`;
   };
 
-  /* ---------- Tab Renderers ---------- */
+  /* ---------- Tab Renderers & Visual Card Studio ---------- */
+  const EMOJI_QUICK = ["✨", "🔥", "💻", "📷", "🐾", "🐱", "🐶", "❤️", "🚀", "🎯", "⚡", "🎉", "📢", "☕", "💡", "🛠️", "🏆", "📌"];
+  const BADGE_COLORS = ["amber", "teal", "coral", "pink", "sky", "violet"];
+
+  const splitLeadingEmoji = (raw, fallback = "✨") => {
+    const s = String(raw || "").trim();
+    if (!s) return { emoji: fallback, label: "" };
+    const idx = s.indexOf(" ");
+    if (idx > 0 && idx <= 4) return { emoji: s.slice(0, idx).trim(), label: s.slice(idx + 1).trim() };
+    return { emoji: fallback, label: s };
+  };
+
+  function ensureHeroCard(seedBadges = false, seedBubbles = false) {
+    if (!draft.heroCard || typeof draft.heroCard !== "object") {
+      draft.heroCard = {
+        ribbon: { th: "", en: "" },
+        bubbles: [],
+        frameStyle: "rainbow",
+        fxPack: "default",
+        showVerified: true,
+        showGreetingCount: true,
+        nowEmoji: "",
+        nowLabel: { th: "", en: "" },
+        extraLinks: [],
+      };
+    }
+    const hc = draft.heroCard;
+    if (!Array.isArray(hc.bubbles)) hc.bubbles = [];
+    if (!Array.isArray(hc.extraLinks)) hc.extraLinks = [];
+    const thUi = window.UI?.th || {};
+    const enUi = window.UI?.en || {};
+    if (seedBadges && !Array.isArray(hc.badges)) {
+      const thList = Array.isArray(thUi.float_badges) ? thUi.float_badges : [];
+      const enList = Array.isArray(enUi.float_badges) ? enUi.float_badges : [];
+      const defColors = ["teal", "amber", "pink"];
+      hc.badges = thList.map((raw, i) => {
+        const pTh = splitLeadingEmoji(raw, "✨");
+        const pEn = splitLeadingEmoji(enList[i] || raw, pTh.emoji);
+        return { emoji: pTh.emoji, text: { th: pTh.label, en: pEn.label }, color: defColors[i % defColors.length] };
+      });
+    }
+    if (seedBubbles && !hc.bubbles.length) {
+      const thLines = Array.isArray(thUi.lines_owner) ? thUi.lines_owner : ["สวัสดีครับ ยินดีต้อนรับ ✨"];
+      const enLines = Array.isArray(enUi.lines_owner) ? enUi.lines_owner : thLines;
+      hc.bubbles = thLines.map((line, i) => ({ th: line, en: enLines[i] || line }));
+    }
+    return hc;
+  }
+
+  function makeCustomBlock(tpl = "highlight") {
+    const map = {
+      highlight: {
+        type: "highlight", accent: "coral", emoji: "⭐",
+        badge: { th: "ไฮไลต์พิเศษ", en: "Featured Highlight" },
+        title: { th: "พร้อมร่วมงานและช่วยพัฒนาโปรเจกต์ใหม่", en: "Ready to collaborate on new IT & Creative builds" },
+        body: { th: "เขียนรายละเอียดจุดเด่น ผลงานล่าสุด หรือบริการที่คุณอยากนำเสนอเป็นพิเศษตรงนี้ได้เลย", en: "Share your latest highlight, achievement, or featured offering right here." },
+        image: "", btnText: { th: "ติดต่อพูดคุย", en: "Get in Touch" }, btnUrl: "#contact",
+      },
+      announcement: {
+        type: "announcement", accent: "amber", emoji: "📢",
+        badge: { th: "ประกาศล่าสุด", en: "Announcement" },
+        title: { th: "เปิดรับโปรเจกต์พัฒนาเว็บ & IT Support", en: "Now Open for Web & IT Support Inquiries" },
+        body: { th: "สามารถทักมาสอบถามรายละเอียด ปรึกษาด้านฮาร์ดแวร์/ซอฟต์แวร์ หรือดูผลงานเพิ่มเติมได้ทันที", en: "Reach out anytime for hardware/software consulting, automation, or web development." },
+        image: "", btnText: { th: "ดูโปรเจกต์", en: "View Work" }, btnUrl: "#projects",
+      },
+      photo: {
+        type: "photo", accent: "teal", emoji: "📸",
+        badge: { th: "ภาพเล่าเรื่อง", en: "Photo Story" },
+        title: { th: "เบื้องหลังการทำงานและมุมมองผ่านเลนส์", en: "Behind the Scenes & Visual Storytelling" },
+        body: { th: "อัปโหลดภาพถ่ายจริงของคุณ (รองรับสูงสุด 100 MB บันทึกในเว็บทันที) เพื่อเล่าเรื่องราวหรือโชว์ผลงาน", en: "Upload your own photo directly into website storage to showcase a story or event." },
+        image: "assets/img/showcase-camera.svg", btnText: { th: "", en: "" }, btnUrl: "",
+      },
+      link: {
+        type: "link", accent: "sky", emoji: "🔗",
+        badge: { th: "ลิงก์แนะนำ", en: "Quick Resource" },
+        title: { th: "รวมลิงก์ช่องทางติดตาม & ผลงานสำคัญ", en: "Featured Link & Resource Hub" },
+        body: { th: "พาผู้เยี่ยมชมไปยังพอร์ตโฟลิโอ คลังโค้ด วิดีโอ หรือเพจสำคัญได้ในคลิกเดียว", en: "Guide visitors straight to your GitHub, portfolio showcase, video, or social page." },
+        image: "", btnText: { th: "เปิดลิงก์", en: "Open Link" }, btnUrl: "https://github.com/somrakacer45511-ai",
+      },
+      quote: {
+        type: "quote", accent: "pink", emoji: "💬",
+        badge: { th: "คติประจำตัว", en: "Personal Motto" },
+        title: { th: "เรียนรู้ไว ลงมือจริง และใส่ใจทุกรายละเอียด", en: "Learn Fast, Build Real, Care About Every Detail" },
+        body: { th: "เทคโนโลยีที่ดีที่สุดคือเทคโนโลยีที่ช่วยให้คนและสัตว์รอบตัวมีความสุขและทำงานง่ายขึ้น", en: "Great technology makes daily life smoother for the people and pets around us." },
+        image: "", btnText: { th: "", en: "" }, btnUrl: "",
+      },
+    };
+    const base = map[tpl] || map.highlight;
+    return {
+      id: `blk_${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 4)}`,
+      ...JSON.parse(JSON.stringify(base)),
+    };
+  }
+
+  function emojiPickBarHtml(target, idx = 0, limit = 10) {
+    return `<div class="emoji-pick-bar">${EMOJI_QUICK.slice(0, limit).map((e) => `<button type="button" class="emoji-pick-btn" data-emoji-pick="${esc(e)}" data-emoji-target="${esc(target)}" data-idx="${idx}" title="${esc(e)}">${e}</button>`).join("")}</div>`;
+  }
+
+  function colorDotBarHtml(idx, current) {
+    const cur = current || "amber";
+    return `<div class="color-dot-bar" aria-label="${esc(biTxt("เลือกสีป้าย", "Badge color"))}">
+      ${BADGE_COLORS.map((c) => `<button type="button" class="color-dot-btn" data-hc-badge-color="${c}" data-idx="${idx}" data-color-val="${c}" aria-pressed="${String(cur === c)}" title="${c}"></button>`).join("")}
+    </div>`;
+  }
+
+  function renderMiniCardStage() {
+    const lang = App.getLang();
+    const hc = draft.heroCard || {};
+    const uiLang = window.UI?.[lang] || window.UI?.th || {};
+    const bubbleTxt = (Array.isArray(hc.bubbles) && hc.bubbles.length)
+      ? (biGet(hc.bubbles[0], lang) || biGet(hc.bubbles[0], lang === "en" ? "th" : "en"))
+      : (Array.isArray(uiLang.lines_owner) && uiLang.lines_owner[0]) || "";
+    const badges = Array.isArray(hc.badges)
+      ? hc.badges.map((b) => ({
+          label: `${b.emoji ? `${b.emoji} ` : ""}${biGet(b.text, lang) || biGet(b.text, lang === "en" ? "th" : "en")}`.trim(),
+          color: b.color || "amber",
+        })).filter((b) => b.label)
+      : (uiLang.float_badges || []).map((txt, i) => ({ label: txt, color: ["teal", "amber", "pink"][i % 3] }));
+    const frameStyle = hc.frameStyle || "rainbow";
+    const imgSrc = resolveSafeImg(draft.photo || "assets/img/avatar.webp");
+    const ribbonTxt = biGet(hc.ribbon, lang) || biGet(hc.ribbon, lang === "en" ? "th" : "en") || uiLang.owner_badge || biGet(draft.name, lang);
+    const nowTxt = biGet(hc.nowLabel, lang) || biGet(hc.nowLabel, lang === "en" ? "th" : "en");
+    const linksCount = Array.isArray(hc.extraLinks) ? hc.extraLinks.filter((l) => l && l.url && (biGet(l.label, "th") || biGet(l.label, "en"))).length : 0;
+
+    return `<div class="mini-card-stage" id="mini-card-stage">
+      <button type="button" class="mini-card-bubble" data-preview-jump="bubbles" title="${esc(biTxt("คลิกเพื่อแก้ไขข้อความทักทาย", "Click to edit bubbles"))}">${esc(bubbleTxt || biTxt("💬 เพิ่มข้อความทักทาย", "💬 Add greeting"))}</button>
+      <div class="mini-card-orbit">
+        ${badges.length
+          ? badges.map((b) => `<button type="button" class="mini-card-pill" data-pill-color="${esc(b.color)}" data-preview-jump="badges">${esc(b.label)}</button>`).join("")
+          : `<button type="button" class="mini-card-pill" data-pill-color="sky" data-preview-jump="badges">+ ${esc(biTxt("เพิ่มป้ายลอย", "Add Badges"))}</button>`}
+      </div>
+      <div class="mini-card-ring" data-frame-style="${esc(frameStyle)}" data-preview-jump="style" title="${esc(biTxt("คลิกเพื่อเปลี่ยนกรอบและเอฟเฟกต์", "Click to customize frame"))}">
+        <img src="${esc(imgSrc)}" alt="${esc(biGet(draft.name, lang))}" />
+        ${hc.showVerified !== false ? '<span class="mini-card-verified" aria-hidden="true">✓</span>' : ""}
+      </div>
+      <button type="button" class="mini-card-ribbon" data-preview-jump="ribbon" title="${esc(biTxt("คลิกเพื่อแก้ไขป้ายชื่อการ์ด", "Click to edit ribbon"))}">${esc(ribbonTxt)}</button>
+      ${nowTxt ? `<button type="button" class="mini-card-now" data-preview-jump="now">${esc(`${hc.nowEmoji || "✨"} ${nowTxt}`.trim())}</button>` : ""}
+      <small>${esc(biTxt(`ตัวอย่างการ์ดสด · คลิกจุดใดก็ได้เพื่อแก้ไข (${linksCount} ลิงก์ด่วน, ${(draft.customBlocks || []).length} บล็อกเสริม)`, `Live Card Preview · Click any part to jump (${linksCount} links, ${(draft.customBlocks || []).length} extra blocks)`))}</small>
+    </div>`;
+  }
+
+  function bindMiniPreviewJump(body) {
+    $$("[data-preview-jump]", body).forEach((el) => {
+      el.onclick = () => {
+        const target = $(`#hc-sec-${el.dataset.previewJump}`, body);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          target.classList.remove("is-target");
+          void target.offsetWidth;
+          target.classList.add("is-target");
+        }
+      };
+    });
+  }
+
+  function refreshMiniCardPreview(body) {
+    const slot = $("#mini-card-stage", body);
+    if (!slot) return;
+    slot.outerHTML = renderMiniCardStage();
+    bindMiniPreviewJump(body);
+  }
+
+  function renderTabCard() {
+    const t = L();
+    const lang = App.getLang();
+    const hc = draft.heroCard || {};
+    const uiLang = window.UI?.[lang] || window.UI?.th || {};
+    const frameStyle = hc.frameStyle || "rainbow";
+    const fxPack = hc.fxPack || "default";
+    const badges = Array.isArray(hc.badges)
+      ? hc.badges
+      : (window.UI?.th?.float_badges || []).map((raw, i) => {
+          const pTh = splitLeadingEmoji(raw, "✨");
+          const pEn = splitLeadingEmoji(window.UI?.en?.float_badges?.[i] || raw, pTh.emoji);
+          return { emoji: pTh.emoji, text: { th: pTh.label, en: pEn.label }, color: ["teal", "amber", "pink"][i % 3] };
+        });
+    const bubbles = (Array.isArray(hc.bubbles) && hc.bubbles.length)
+      ? hc.bubbles
+      : (window.UI?.th?.lines_owner || []).map((line, i) => ({ th: line, en: window.UI?.en?.lines_owner?.[i] || line }));
+    const links = Array.isArray(hc.extraLinks) ? hc.extraLinks : [];
+    const blocks = Array.isArray(draft.customBlocks) ? draft.customBlocks : [];
+
+    const frames = [
+      ["rainbow", biTxt("🌈 เรนโบว์สดใส", "🌈 Rainbow")],
+      ["cyber", biTxt("🤖 ไซเบอร์นีออน", "🤖 Cyber Neon")],
+      ["gold", biTxt("🥇 ทองพรีเมียม", "🥇 Executive Gold")],
+      ["pastel", biTxt("🌸 พาสเทลละมุน", "🌸 Soft Pastel")],
+      ["minimal", biTxt("⬛ มินิมอลคมเข้ม", "⬛ Minimal Clean")],
+    ];
+    const fxs = [
+      ["default", biTxt("💖 หัวใจน่ารัก", "💖 Warm Hearts")],
+      ["pets", biTxt("🐾 อุ้งเท้าน้องหมาน้องแมว", "🐾 Cute Paws")],
+      ["tech", biTxt("💻 ไอที & โค้ด", "💻 Tech & Code")],
+      ["cyber", biTxt("⚡ นีออนไฮเทค", "⚡ Cyber Sparks")],
+      ["celebrate", biTxt("🎉 ฉลองปาร์ตี้", "🎉 Party Burst")],
+    ];
+    const nowTpls = [
+      { e: "🚀", th: "เปิดรับโปรเจกต์ & งาน IT ใหม่", en: "Open for new IT & Web builds" },
+      { e: "💻", th: "กำลังเขียนโค้ด & ทดสอบ AI", en: "Building Web & AI workflows" },
+      { e: "📷", th: "กำลังออกทริปถ่ายภาพ", en: "Out shooting photography" },
+      { e: "☕", th: "กำลังจิบกาแฟ วางแผนงาน", en: "Coffee & creative planning" },
+      { e: "", th: "", en: "", clear: true },
+    ];
+    const blockTypes = [
+      ["highlight", biTxt("⭐ การ์ดไฮไลต์ (Highlight)", "⭐ Highlight Card")],
+      ["announcement", biTxt("📢 แถบประกาศสำคัญ (Announcement)", "📢 Announcement")],
+      ["photo", biTxt("📸 การ์ดภาพเล่าเรื่อง (Photo Story)", "📸 Photo Story")],
+      ["link", biTxt("🔗 การ์ดลิงก์ & ปุ่มกด (CTA Link)", "🔗 Link & CTA Card")],
+      ["quote", biTxt("💬 การ์ดคำคม / แนวคิด (Quote)", "💬 Quote / Philosophy")],
+    ];
+    const blockAccents = [
+      ["coral", biTxt("ส้มคอรัล (Coral)", "Coral")],
+      ["teal", biTxt("เขียวมินต์ (Teal)", "Teal")],
+      ["amber", biTxt("เหลืองอำพัน (Amber)", "Amber")],
+      ["pink", biTxt("ชมพูพาสเทล (Pink)", "Pink")],
+      ["sky", biTxt("ฟ้าสดใส (Sky)", "Sky")],
+    ];
+
+    const renderBiInline = (attrName, valObj, idx, phTh, phEn) => {
+      if (easyMode) {
+        const curVal = biGet(valObj, lang) || biGet(valObj, lang === "en" ? "th" : "en");
+        return `<input class="adm-input compact-row-main" type="text" ${attrName}="${idx}" data-bi-lang="${lang}" value="${esc(curVal)}" placeholder="${esc(lang === "en" ? phEn : phTh)}" />`;
+      }
+      return `<div class="adm-grid-2 compact-row-main">
+        <input class="adm-input" type="text" ${attrName}="${idx}" data-bi-lang="th" value="${esc(biGet(valObj, "th"))}" placeholder="TH · ${esc(phTh)}" />
+        <input class="adm-input" type="text" ${attrName}="${idx}" data-bi-lang="en" value="${esc(biGet(valObj, "en"))}" placeholder="EN · ${esc(phEn)}" />
+      </div>`;
+    };
+
+    return `
+      ${renderMiniCardStage()}
+
+      <h3 class="adm-section-title" id="hc-sec-style" data-adm-sec="style">${biTxt("🎨 สไตล์กรอบการ์ด & เอฟเฟกต์กดทักทาย", "🎨 Card Frame & Tap Reactions")}</h3>
+      <div class="adm-field">
+        <label>${biTxt("เลือกสไตล์วงแหวนรอบรูปโปรไฟล์ (คลิกเลือก 1 ครั้งเปลี่ยนทันที)", "Ring Frame Style (1-click apply)")}</label>
+        <div class="style-chip-bar">
+          ${frames.map(([k, lbl]) => `<button type="button" class="style-chip-btn" data-hc-frame="${k}" aria-pressed="${String(frameStyle === k)}">${esc(lbl)}</button>`).join("")}
+        </div>
+      </div>
+      <div class="adm-field">
+        <label>${biTxt("ชุดเอฟเฟกต์อิโมจิลอยเมื่อคลิกทักทายบนรูป", "Floating Tap Reaction Pack")}</label>
+        <div class="style-chip-bar">
+          ${fxs.map(([k, lbl]) => `<button type="button" class="style-chip-btn" data-hc-fx="${k}" aria-pressed="${String(fxPack === k)}">${esc(lbl)}</button>`).join("")}
+        </div>
+      </div>
+      <div class="adm-grid-2">
+        <label class="adm-check">
+          <input type="checkbox" data-hc-bool="showVerified" ${hc.showVerified !== false ? "checked" : ""} />
+          <span>${biTxt("แสดงเครื่องหมาย ✓ ยืนยันตัวตนบนมุมรูป", "Show ✓ Verified Badge on ring")}</span>
+        </label>
+        <label class="adm-check">
+          <input type="checkbox" data-hc-bool="showGreetingCount" ${hc.showGreetingCount !== false ? "checked" : ""} />
+          <span>${biTxt("แสดงป้ายนับจำนวนครั้งที่กดทักทาย", "Show Tap Greeting Counter")}</span>
+        </label>
+      </div>
+
+      <h3 class="adm-section-title" id="hc-sec-ribbon" data-adm-sec="ribbon">${biTxt("👑 ป้ายชื่อเจ้าของการ์ด (Ribbon)", "👑 Owner Ribbon Badge")}</h3>
+      ${fieldBi(biTxt(`ข้อความป้ายชื่อใต้วงแหวน (ค่าเริ่มต้น: ${uiLang.owner_badge || ""})`, "Ribbon Label below avatar"), "heroCard.ribbon")}
+
+      <h3 class="adm-section-title" id="hc-sec-now" data-adm-sec="now">${biTxt("🟢 ป้ายสถานะสด 'กำลังทำอะไรอยู่' (Now Status)", "🟢 Live 'Now Status' Pill")}</h3>
+      <div class="adm-field">
+        <label>${biTxt("เลือกข้อความด่วน 1 คลิก (หรือซ่อนป้าย):", "Quick Status Templates:")}</label>
+        <div class="style-chip-bar">
+          ${nowTpls.map((p) => {
+            const txt = p.clear ? biTxt("🚫 ซ่อนป้าย", "🚫 Hide Pill") : `${p.e} ${lang === "en" ? p.en : p.th}`;
+            return `<button type="button" class="style-chip-btn" data-hc-now-tpl="${p.clear ? "clear" : "set"}" data-now-emoji="${esc(p.e)}" data-now-th="${esc(p.th)}" data-now-en="${esc(p.en)}">${esc(txt)}</button>`;
+          }).join("")}
+        </div>
+      </div>
+      <div class="adm-grid-2">
+        <div class="adm-field">
+          <label>${biTxt("อิโมจิสถานะ", "Status Emoji")}</label>
+          <input class="adm-input" type="text" data-path="heroCard.nowEmoji" value="${esc(hc.nowEmoji || "")}" placeholder="🚀" />
+          ${emojiPickBarHtml("hc-now", 0, 10)}
+        </div>
+        <div>
+          ${fieldBi(biTxt("ข้อความสถานะ (TH | EN)", "Status Message (TH | EN)"), "heroCard.nowLabel")}
+        </div>
+      </div>
+
+      <h3 class="adm-section-title" id="hc-sec-badges" data-adm-sec="badges">
+        ${biTxt("🏷️ ป้ายลอยรอบรูปโปรไฟล์ (สูงสุด 6 ป้าย)", "🏷️ Orbital Floating Badges (Max 6)")}
+        <div>
+          <button type="button" class="btn btn-ghost btn-sm" data-hc-reset-badges="1">${biTxt("↺ ค่าเริ่มต้น", "↺ Reset")}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-hc-add-badge="1">${esc(t.add)}</button>
+        </div>
+      </h3>
+      <div class="compact-list">
+        ${badges.map((b, i) => `
+          <div class="adm-card">
+            <div class="compact-row">
+              <input class="adm-input compact-emoji-inp" type="text" data-hc-badge-emoji="${i}" value="${esc(b.emoji || "✨")}" aria-label="Badge emoji ${i + 1}" />
+              ${renderBiInline("data-hc-badge-text", b.text, i, "ป้ายสั้นๆ...", "Short badge...")}
+              ${colorDotBarHtml(i, b.color)}
+              <div class="adm-card-tools">
+                <button type="button" class="adm-icon-sm" data-hc-move-badge="${i}" data-dir="-1" title="${esc(t.up)}">${t.up}</button>
+                <button type="button" class="adm-icon-sm" data-hc-move-badge="${i}" data-dir="1" title="${esc(t.down)}">${t.down}</button>
+                <button type="button" class="adm-icon-sm del" data-hc-del-badge="${i}" title="${esc(t.remove)}">🗑</button>
+              </div>
+            </div>
+            ${emojiPickBarHtml("hc-badge", i, 8)}
+          </div>`).join("") || `<p><small>${esc(biTxt("ยังไม่มีป้ายลอย กด '+ เพิ่ม' เพื่อสร้างใหม่ได้เลย", "No floating badges yet."))}</small></p>`}
+      </div>
+
+      <h3 class="adm-section-title" id="hc-sec-bubbles" data-adm-sec="bubbles">
+        ${biTxt("💬 ข้อความทักทายด้านบนการ์ด (สุ่มสลับอัตโนมัติ)", "💬 Rotating Greeting Bubbles")}
+        <button type="button" class="btn btn-ghost btn-sm" data-hc-add-bubble="1">${esc(t.add)}</button>
+      </h3>
+      <div class="compact-list">
+        ${bubbles.map((b, i) => `
+          <div class="compact-row">
+            <span>💬 #${i + 1}</span>
+            ${renderBiInline("data-hc-bubble", b, i, "ข้อความทักทายน่ารัก ๆ...", "Friendly greeting...")}
+            <button type="button" class="adm-icon-sm del" data-hc-del-bubble="${i}" title="${esc(t.remove)}">🗑</button>
+          </div>`).join("")}
+      </div>
+
+      <h3 class="adm-section-title" id="hc-sec-links" data-adm-sec="links">
+        ${biTxt("🔗 ปุ่มลิงก์ด่วนบนการ์ด (สูงสุด 4 ปุ่ม)", "🔗 Card Quick Action Links (Max 4)")}
+        <button type="button" class="btn btn-ghost btn-sm" data-hc-add-link="1">${esc(t.add)}</button>
+      </h3>
+      <div class="compact-list">
+        ${links.map((l, i) => `
+          <div class="adm-card">
+            <div class="compact-row">
+              <input class="adm-input compact-emoji-inp" type="text" data-hc-link-emoji="${i}" value="${esc(l.emoji || "🔗")}" aria-label="Link emoji ${i + 1}" />
+              ${renderBiInline("data-hc-link-label", l.label, i, "ชื่อปุ่ม...", "Button label...")}
+              <button type="button" class="adm-icon-sm del" data-hc-del-link="${i}" title="${esc(t.remove)}">🗑</button>
+            </div>
+            <div class="adm-field">
+              <input class="adm-input" type="url" data-hc-link-url="${i}" value="${esc(l.url || "")}" placeholder="https://... หรือ #projects" />
+            </div>
+            ${emojiPickBarHtml("hc-link", i, 8)}
+          </div>`).join("") || `<p><small>${esc(biTxt("ยังไม่มีปุ่มลิงก์บนการ์ด กด '+ เพิ่ม' เพื่อใส่ปุ่ม Line / Portfolio / ติดต่อด่วนใต้การ์ดได้", "Optional quick link pills displayed directly under your hero portrait card."))}</small></p>`}
+      </div>
+
+      <h3 class="adm-section-title" id="hc-sec-blocks" data-adm-sec="customBlocks">
+        ${biTxt("✨ เพิ่มบล็อกใหม่ / ลูกเล่นบนหน้าเว็บ (Custom Showcase)", "✨ Custom Showcase Blocks (Add New Widgets)")}
+      </h3>
+      <div class="adm-field">
+        <label>${biTxt("สร้างบล็อกใหม่ทันใจ (คลิกเทมเพลตที่ชอบเพื่อเพิ่มเข้าหน้าเว็บทันที):", "1-Click Add Block Template:")}</label>
+        <div class="quick-add-grid">
+          <button type="button" class="quick-tpl-btn" data-tpl-block="highlight">${biTxt("⭐ การ์ดไฮไลต์", "⭐ Highlight")}</button>
+          <button type="button" class="quick-tpl-btn" data-tpl-block="announcement">${biTxt("📢 แถบประกาศ", "📢 Announcement")}</button>
+          <button type="button" class="quick-tpl-btn" data-tpl-block="photo">${biTxt("📸 ภาพเล่าเรื่อง", "📸 Photo Story")}</button>
+          <button type="button" class="quick-tpl-btn" data-tpl-block="link">${biTxt("🔗 การ์ดลิงก์เด่น", "🔗 Featured Link")}</button>
+          <button type="button" class="quick-tpl-btn" data-tpl-block="quote">${biTxt("💬 คำคมประจำตัว", "💬 Motto Quote")}</button>
+        </div>
+      </div>
+
+      ${blocks.map((b, i) => `
+        <div class="adm-card" data-custom-block-card="${i}">
+          <div class="adm-card-head">
+            <span>${esc(b.emoji || "✨")} #${i + 1} · ${esc(biGet(b.title, lang) || "Block")}</span>
+            ${cardToolsHtml("customBlocks", i, true)}
+          </div>
+          <div class="adm-grid-2">
+            <div class="adm-field">
+              <label>${biTxt("รูปแบบบล็อก", "Block Layout")}</label>
+              <select class="adm-select" data-arr="customBlocks" data-idx="${i}" data-key="type">
+                ${blockTypes.map(([k, lbl]) => `<option value="${k}" ${(b.type || "highlight") === k ? "selected" : ""}>${esc(lbl)}</option>`).join("")}
+              </select>
+            </div>
+            <div class="adm-field">
+              <label>${biTxt("โทนสีการ์ด", "Accent Color")}</label>
+              <select class="adm-select" data-arr="customBlocks" data-idx="${i}" data-key="accent">
+                ${blockAccents.map(([k, lbl]) => `<option value="${k}" ${(b.accent || "coral") === k ? "selected" : ""}>${esc(lbl)}</option>`).join("")}
+              </select>
+            </div>
+          </div>
+          <div class="adm-field">
+            <label>${biTxt("อิโมจิประจำบล็อก", "Block Emoji")}</label>
+            <input class="adm-input" type="text" data-arr="customBlocks" data-idx="${i}" data-key="emoji" value="${esc(b.emoji || "✨")}" />
+            ${emojiPickBarHtml("customBlocks", i, 10)}
+          </div>
+          ${fieldBi(biTxt("ป้ายกำกับด้านบน (TH | EN — ไม่บังคับ)", "Top Badge (optional)"), `customBlocks.${i}.badge`)}
+          ${fieldBi(biTxt("หัวข้อหลัก (TH | EN)", "Heading (TH | EN)"), `customBlocks.${i}.title`)}
+          ${fieldBi(biTxt("ข้อความรายละเอียด (TH | EN)", "Content / Story (TH | EN)"), `customBlocks.${i}.body`, true)}
+          <div class="adm-field">
+            <label>${biTxt("รูปภาพประกอบ (ไม่บังคับ — อัปโหลดจากเครื่องได้สูงสุด 100 MB)", "Optional Cover Photo (upload up to 100 MB vault)")}</label>
+            <div class="photo-preview-row">
+              ${b.image ? `<img class="photo-thumb" src="${esc(resolveSafeImg(b.image))}" alt="preview" />` : ""}
+              <input class="adm-input" type="text" data-arr="customBlocks" data-idx="${i}" data-key="image" value="${esc(b.image || "")}" placeholder="assets/img/... หรืออัปโหลด" />
+              ${b.image ? `<button type="button" class="adm-icon-sm del" data-clear-img="customBlocks.${i}.image" title="${esc(t.clear_img)}">✕</button>` : ""}
+              <label class="btn btn-ghost btn-sm">
+                ${esc(t.upload_img)}
+                <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-block="${i}" />
+              </label>
+            </div>
+            ${renderPresetBar("customBlocks", "image", i)}
+          </div>
+          <div class="adm-grid-2">
+            ${fieldBi(biTxt("ข้อความปุ่มกด (TH | EN — เว้นว่างได้)", "Button Text (optional)"), `customBlocks.${i}.btnText`)}
+            <div class="adm-field">
+              <label>${biTxt("ลิงก์ปุ่มกด (เช่น #contact หรือ https://...)", "Button URL (e.g. #contact or https://...)")}</label>
+              <input class="adm-input" type="url" data-arr="customBlocks" data-idx="${i}" data-key="btnUrl" value="${esc(b.btnUrl || "")}" placeholder="#contact" />
+            </div>
+          </div>
+        </div>`).join("") || `<p><small>${esc(biTxt("ยังไม่มีบล็อกเสริม คลิกปุ่มเทมเพลตด้านบนเพื่อสร้างการ์ดประกาศ ไฮไลต์ หรือโชว์เคสภาพใหม่ได้ทันที!", "Click any quick template above to add announcements, photo stories, or custom links directly onto your page."))}</small></p>`}
+    `;
+  }
+
   function renderTabGeneral() {
     const t = L();
     const lang = App.getLang();
@@ -1311,16 +1740,21 @@
 
     return `
       <h3 class="adm-section-title" data-adm-sec="about">${biTxt("ข้อความแนะนำตัว (แยกย่อหน้าด้วยการเว้นบรรทัด)", "About Bio (separate paragraphs with a blank line)")}</h3>
-      <div class="adm-grid-2">
-        <div class="adm-field">
-          <label>${biTxt("ภาษาไทย (TH)", "Thai Bio (TH)")}</label>
-          <textarea class="adm-textarea" data-about-lang="th">${esc(aboutTh)}</textarea>
-        </div>
-        <div class="adm-field">
-          <label>English (EN)</label>
-          <textarea class="adm-textarea" data-about-lang="en">${esc(aboutEn)}</textarea>
-        </div>
-      </div>
+      ${easyMode
+        ? `<div class="adm-field">
+             <label>${esc(lang === "en" ? "Bio Paragraphs (EN)" : "ข้อความแนะนำตัว (ภาษาไทย)")}</label>
+             <textarea class="adm-textarea" data-about-lang="${lang}">${esc(lang === "en" ? (aboutEn || aboutTh) : aboutTh)}</textarea>
+           </div>`
+        : `<div class="adm-grid-2">
+             <div class="adm-field">
+               <label>${biTxt("ภาษาไทย (TH)", "Thai Bio (TH)")}</label>
+               <textarea class="adm-textarea" data-about-lang="th">${esc(aboutTh)}</textarea>
+             </div>
+             <div class="adm-field">
+               <label>English (EN)</label>
+               <textarea class="adm-textarea" data-about-lang="en">${esc(aboutEn)}</textarea>
+             </div>
+           </div>`}
 
       <h3 class="adm-section-title" data-adm-sec="likes">${biTxt("การ์ดตัวตน / สิ่งที่รัก (Pillars)", "Identity Pillars")} <button type="button" class="btn btn-ghost btn-sm" data-add="likes">${esc(t.add)}</button></h3>
       ${likes.map((l, i) => `
@@ -1332,6 +1766,7 @@
           <div class="adm-field">
             <label>${biTxt("อิโมจิ", "Emoji")}</label>
             <input class="adm-input" type="text" data-arr="likes" data-idx="${i}" data-key="emoji" value="${esc(l.emoji || "")}" />
+            ${emojiPickBarHtml("likes", i, 10)}
           </div>
           ${fieldBi(biTxt("ชื่อ (TH | EN)", "Title (TH | EN)"), `likes.${i}.title`)}
           ${fieldBi(biTxt("คำอธิบาย (TH | EN)", "Description (TH | EN)"), `likes.${i}.text`)}
@@ -1484,7 +1919,7 @@
             <div class="adm-field"><label>${biTxt("หมวดหมู่ (ใช้กรอง)", "Category (filter key)")}</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="category" value="${esc(p.category || "")}" /></div>
           </div>
           <div class="adm-grid-2">
-            <div class="adm-field"><label>${biTxt("อิโมจิหน้าปก (ถ้าไม่ใส่รูป)", "Fallback Emoji (when no image)")}</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "🐾")}" /></div>
+            <div class="adm-field"><label>${biTxt("อิโมจิหน้าปก (ถ้าไม่ใส่รูป)", "Fallback Emoji (when no image)")}</label><input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "🐾")}" />${emojiPickBarHtml("projects", i, 8)}</div>
             <div class="adm-field"><label>${biTxt("แท็ก (คั่นด้วยจุลภาค)", "Tags (comma-separated)")}</label><input class="adm-input" type="text" data-arr-tags="projects" data-idx="${i}" value="${esc((p.tags || []).join(", "))}" /></div>
           </div>
           <div class="adm-field">
@@ -1515,7 +1950,7 @@
             ${cardToolsHtml("posts", i, true)}
           </div>
           <div class="adm-grid-2">
-            <div class="adm-field"><label>${biTxt("อิโมจิ", "Emoji")}</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "💡")}" /></div>
+            <div class="adm-field"><label>${biTxt("อิโมจิ", "Emoji")}</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="emoji" value="${esc(p.emoji || "💡")}" />${emojiPickBarHtml("posts", i, 8)}</div>
             <div class="adm-field"><label>${biTxt("วันที่ (YYYY-MM-DD)", "Date (YYYY-MM-DD)")}</label><input class="adm-input" type="text" data-arr="posts" data-idx="${i}" data-key="date" value="${esc(p.date || "")}" /></div>
           </div>
           ${fieldBi(biTxt("หมวดหมู่ (TH | EN)", "Category (TH | EN)"), `posts.${i}.tag`)}
@@ -1812,6 +2247,7 @@
     const viewer = isViewerRole();
     const canAdmin = isAdminRole();
     const tabs = [
+      ["card", t.tab_card],
       ["general", t.tab_general],
       ["about", t.tab_about],
       ["work", t.tab_work],
@@ -1843,6 +2279,10 @@
         <div class="studio-tabs" role="tablist">
           ${tabs.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === activeTab}">${esc(label)}</button>`).join("")}
         </div>
+        <div class="studio-ease-bar">
+          <span id="ease-mode-hint">${esc(easyMode ? t.ease_desc_on : t.ease_desc_off)}</span>
+          <button type="button" class="ease-toggle-btn" id="btn-toggle-easy" aria-pressed="${String(easyMode)}">${esc(easyMode ? t.ease_btn_on : t.ease_btn_off)}</button>
+        </div>
         <div id="studio-write-alert" hidden></div>
         <div class="studio-body" id="studio-body"></div>
         <footer class="studio-foot">
@@ -1868,6 +2308,17 @@
     $$(".studio-tabs button", backdrop).forEach((b) => {
       b.onclick = () => { activeTab = b.dataset.tab; $$(".studio-tabs button", backdrop).forEach((x) => x.setAttribute("aria-selected", String(x === b))); renderTabBody(); };
     });
+    const easyBtn = $("#btn-toggle-easy", backdrop);
+    if (easyBtn) {
+      easyBtn.onclick = () => {
+        easyMode = !easyMode;
+        easyBtn.setAttribute("aria-pressed", String(easyMode));
+        easyBtn.textContent = easyMode ? t.ease_btn_on : t.ease_btn_off;
+        const hint = $("#ease-mode-hint", backdrop);
+        if (hint) hint.textContent = easyMode ? t.ease_desc_on : t.ease_desc_off;
+        renderTabBody();
+      };
+    }
 
     $("#studio-discard", backdrop).onclick = async () => {
       if (localMode) {
@@ -1902,7 +2353,8 @@
   function renderTabBody() {
     const body = $("#studio-body");
     if (!body) return;
-    if (activeTab === "general") body.innerHTML = renderTabGeneral();
+    if (activeTab === "card") body.innerHTML = renderTabCard();
+    else if (activeTab === "general") body.innerHTML = renderTabGeneral();
     else if (activeTab === "about") body.innerHTML = renderTabAbout();
     else if (activeTab === "work") body.innerHTML = renderTabWork();
     else if (activeTab === "portfolio") body.innerHTML = renderTabPortfolio();
@@ -1918,27 +2370,43 @@
   function bindBodyEvents(body) {
     // Simple scalar paths
     $$("[data-path]", body).forEach((el) => {
-      el.oninput = () => { setByPath(draft, el.dataset.path, el.value); commitDraftChange(false); };
-      if (el.tagName === "SELECT") el.onchange = () => { setByPath(draft, el.dataset.path, el.value); commitDraftChange(false); };
+      const update = () => {
+        if (el.dataset.path.startsWith("heroCard.")) ensureHeroCard();
+        setByPath(draft, el.dataset.path, el.value);
+        commitDraftChange(false);
+        refreshMiniCardPreview(body);
+      };
+      el.oninput = update;
+      if (el.tagName === "SELECT") el.onchange = update;
     });
     $$("[data-bool-path]", body).forEach((el) => {
-      el.onchange = () => { setByPath(draft, el.dataset.boolPath, el.checked); commitDraftChange(false); };
+      el.onchange = () => { setByPath(draft, el.dataset.boolPath, el.checked); commitDraftChange(false); refreshMiniCardPreview(body); };
     });
-    // Bilingual inputs
+    // Bilingual inputs (auto-sync opposite language in Easy Mode only when empty/mirrored)
     $$("[data-bi-path]", body).forEach((el) => {
       el.oninput = () => {
+        if (el.dataset.biPath.startsWith("heroCard.")) ensureHeroCard();
+        const langKey = el.dataset.biLang;
+        const other = langKey === "en" ? "th" : "en";
         const cur = getByPath(draft, el.dataset.biPath);
         const next = cur && typeof cur === "object" ? { ...cur } : { th: cur || "", en: cur || "" };
-        next[el.dataset.biLang] = el.value;
+        const prev = cur && typeof cur === "object" ? (cur[langKey] || "") : (cur || "");
+        next[langKey] = el.value;
+        if (easyMode && (!next[other] || next[other] === prev)) next[other] = el.value;
         setByPath(draft, el.dataset.biPath, next);
         commitDraftChange(false);
+        refreshMiniCardPreview(body);
       };
     });
     // About paragraphs
     $$("[data-about-lang]", body).forEach((el) => {
       el.oninput = () => {
         if (!draft.about || typeof draft.about !== "object") draft.about = { th: [], en: [] };
-        draft.about[el.dataset.aboutLang] = el.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+        const langKey = el.dataset.aboutLang;
+        const other = langKey === "en" ? "th" : "en";
+        const paras = el.value.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+        draft.about[langKey] = paras;
+        if (easyMode && (!Array.isArray(draft.about[other]) || !draft.about[other].length)) draft.about[other] = [...paras];
         commitDraftChange(false);
       };
     });
@@ -2094,12 +2562,14 @@
       posts: () => ({ date: new Date().toISOString().slice(0, 10), emoji: "💡", tag: { th: "ไอที", en: "IT" }, title: { th: "หัวข้อบันทึก", en: "Note Title" }, body: { th: "เนื้อหา...", en: "Content..." } }),
       education: () => ({ period: { th: "", en: "" }, degree: { th: "ปริญญา / สาขา", en: "Degree" }, school: { th: "สถาบัน", en: "Institution" } }),
       certifications: () => ({ period: { th: "", en: "" }, degree: { th: "ใบรับรอง", en: "Certification" }, school: { th: "ผู้รับรอง", en: "Issuer" } }),
+      customBlocks: () => makeCustomBlock("highlight"),
     };
 
     $$("[data-add]", body).forEach((b) => {
       b.onclick = () => {
         const k = b.dataset.add;
         draft[k] = draft[k] || [];
+        if (k === "customBlocks" && draft[k].length >= 12) { App.toast(biTxt("เพิ่มบล็อกได้สูงสุด 12 บล็อก", "Max 12 custom blocks")); return; }
         draft[k].push(defaults[k]());
         commitDraftChange(true);
       };
@@ -2110,6 +2580,7 @@
         const idx = Number(b.dataset.idx);
         const arr = draft[k];
         if (!Array.isArray(arr) || !arr[idx]) return;
+        if (k === "customBlocks" && arr.length >= 12) { App.toast(biTxt("เพิ่มบล็อกได้สูงสุด 12 บล็อก", "Max 12 custom blocks")); return; }
         arr.splice(idx + 1, 0, JSON.parse(JSON.stringify(arr[idx])));
         commitDraftChange(true);
         App.toast(`✓ ${L().dup}`);
@@ -2138,6 +2609,8 @@
         const idx = Number(b.dataset.presetIdx);
         if (type === "path") {
           setByPath(draft, b.dataset.presetKey, src);
+        } else if (type === "customBlocks" && draft.customBlocks?.[idx]) {
+          draft.customBlocks[idx].image = src;
         } else if (draft[type]?.[idx]) {
           const item = draft[type][idx];
           const list = ensureImagesList(item).filter((u) => u !== src);
@@ -2321,6 +2794,225 @@
         }
       };
     });
+    $$("[data-upload-block]", body).forEach((inp) => {
+      inp.onchange = async () => {
+        const file = inp.files?.[0];
+        if (!file) return;
+        const idx = Number(inp.dataset.uploadBlock);
+        App.toast(L().uploading);
+        try {
+          const res = await handleSingleFile(file, `block-${idx + 1}`, 1000);
+          if (draft.customBlocks?.[idx]) {
+            draft.customBlocks[idx].image = res.url;
+            commitDraftChange(true);
+            App.toast(res.fellBack ? L().staged_local_fallback : `✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
+          }
+        } catch (err) {
+          App.toast(mapAuthError(err));
+        } finally {
+          inp.value = "";
+        }
+      };
+    });
+
+    // Clickable emoji picker bar
+    $$("[data-emoji-pick]", body).forEach((b) => {
+      b.onclick = () => {
+        const em = b.dataset.emojiPick;
+        const tgt = b.dataset.emojiTarget;
+        const idx = Number(b.dataset.idx);
+        if (tgt === "hc-now") {
+          ensureHeroCard().nowEmoji = em;
+        } else if (tgt === "hc-badge") {
+          const hc = ensureHeroCard(true);
+          if (hc.badges[idx]) hc.badges[idx].emoji = em;
+        } else if (tgt === "hc-link") {
+          const hc = ensureHeroCard();
+          if (hc.extraLinks[idx]) hc.extraLinks[idx].emoji = em;
+        } else if (draft[tgt]?.[idx]) {
+          draft[tgt][idx].emoji = em;
+        }
+        commitDraftChange(true);
+      };
+    });
+
+    // Hero Card Visual Studio & Custom Blocks actions
+    $$("[data-hc-frame]", body).forEach((b) => {
+      b.onclick = () => {
+        ensureHeroCard().frameStyle = b.dataset.hcFrame;
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-fx]", body).forEach((b) => {
+      b.onclick = () => {
+        ensureHeroCard().fxPack = b.dataset.hcFx;
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-bool]", body).forEach((el) => {
+      el.onchange = () => {
+        ensureHeroCard()[el.dataset.hcBool] = el.checked;
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-now-tpl]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard();
+        hc.nowEmoji = b.dataset.nowEmoji || "";
+        hc.nowLabel = b.dataset.nowTh ? { th: b.dataset.nowTh, en: b.dataset.nowEn || b.dataset.nowTh } : { th: "", en: "" };
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-add-badge]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard(true);
+        if (hc.badges.length >= 6) { App.toast(biTxt("เพิ่มป้ายลอยได้สูงสุด 6 อัน", "Max 6 orbital badges")); return; }
+        hc.badges.push({ emoji: "✨", text: { th: "ป้ายใหม่", en: "New Badge" }, color: "sky" });
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-badge-emoji]", body).forEach((el) => {
+      el.oninput = () => {
+        const hc = ensureHeroCard(true);
+        const it = hc.badges[Number(el.dataset.hcBadgeEmoji)];
+        if (!it) return;
+        it.emoji = el.value;
+        commitDraftChange(false);
+        refreshMiniCardPreview(body);
+      };
+    });
+    $$("[data-hc-badge-text]", body).forEach((el) => {
+      el.oninput = () => {
+        const hc = ensureHeroCard(true);
+        const it = hc.badges[Number(el.dataset.hcBadgeText)];
+        if (!it) return;
+        const langKey = el.dataset.biLang;
+        const other = langKey === "en" ? "th" : "en";
+        const cur = it.text && typeof it.text === "object" ? { ...it.text } : { th: "", en: "" };
+        const prev = cur[langKey] || "";
+        cur[langKey] = el.value;
+        if (easyMode && (!cur[other] || cur[other] === prev)) cur[other] = el.value;
+        it.text = cur;
+        commitDraftChange(false);
+        refreshMiniCardPreview(body);
+      };
+    });
+    $$("[data-hc-badge-color]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard(true);
+        const it = hc.badges[Number(b.dataset.idx)];
+        if (!it) return;
+        it.color = b.dataset.hcBadgeColor;
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-move-badge]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard(true);
+        moveItem(hc.badges, Number(b.dataset.hcMoveBadge), Number(b.dataset.dir));
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-del-badge]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard(true);
+        hc.badges.splice(Number(b.dataset.hcDelBadge), 1);
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-reset-badges]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard();
+        delete hc.badges;
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-add-bubble]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard(false, true);
+        if (hc.bubbles.length >= 12) { App.toast(biTxt("เพิ่มข้อความได้สูงสุด 12 ข้อความ", "Max 12 bubbles")); return; }
+        hc.bubbles.push({ th: "ยินดีต้อนรับสู่โปรไฟล์ครับ ✨", en: "Welcome to my profile ✨" });
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-bubble]", body).forEach((el) => {
+      el.oninput = () => {
+        const hc = ensureHeroCard(false, true);
+        const idx = Number(el.dataset.hcBubble);
+        if (!hc.bubbles[idx]) return;
+        const langKey = el.dataset.biLang;
+        const other = langKey === "en" ? "th" : "en";
+        const cur = typeof hc.bubbles[idx] === "object" ? { ...hc.bubbles[idx] } : { th: "", en: "" };
+        const prev = cur[langKey] || "";
+        cur[langKey] = el.value;
+        if (easyMode && (!cur[other] || cur[other] === prev)) cur[other] = el.value;
+        hc.bubbles[idx] = cur;
+        commitDraftChange(false);
+        refreshMiniCardPreview(body);
+      };
+    });
+    $$("[data-hc-del-bubble]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard(false, true);
+        hc.bubbles.splice(Number(b.dataset.hcDelBubble), 1);
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-add-link]", body).forEach((b) => {
+      b.onclick = () => {
+        const hc = ensureHeroCard();
+        if (hc.extraLinks.length >= 4) { App.toast(biTxt("เพิ่มลิงก์บนการ์ดได้สูงสุด 4 ปุ่ม", "Max 4 card quick links")); return; }
+        hc.extraLinks.push({ emoji: "🔗", label: { th: "ดูเพิ่มเติม", en: "Learn More" }, url: "https://" });
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-hc-link-emoji]", body).forEach((el) => {
+      el.oninput = () => {
+        const it = ensureHeroCard().extraLinks[Number(el.dataset.hcLinkEmoji)];
+        if (it) { it.emoji = el.value; commitDraftChange(false); refreshMiniCardPreview(body); }
+      };
+    });
+    $$("[data-hc-link-label]", body).forEach((el) => {
+      el.oninput = () => {
+        const it = ensureHeroCard().extraLinks[Number(el.dataset.hcLinkLabel)];
+        if (!it) return;
+        const langKey = el.dataset.biLang;
+        const other = langKey === "en" ? "th" : "en";
+        const cur = it.label && typeof it.label === "object" ? { ...it.label } : { th: "", en: "" };
+        const prev = cur[langKey] || "";
+        cur[langKey] = el.value;
+        if (easyMode && (!cur[other] || cur[other] === prev)) cur[other] = el.value;
+        it.label = cur;
+        commitDraftChange(false);
+        refreshMiniCardPreview(body);
+      };
+    });
+    $$("[data-hc-link-url]", body).forEach((el) => {
+      el.oninput = () => {
+        const it = ensureHeroCard().extraLinks[Number(el.dataset.hcLinkUrl)];
+        if (it) { it.url = el.value; commitDraftChange(false); }
+      };
+    });
+    $$("[data-hc-del-link]", body).forEach((b) => {
+      b.onclick = () => {
+        ensureHeroCard().extraLinks.splice(Number(b.dataset.hcDelLink), 1);
+        commitDraftChange(true);
+      };
+    });
+    $$("[data-tpl-block]", body).forEach((b) => {
+      b.onclick = () => {
+        draft.customBlocks = draft.customBlocks || [];
+        if (draft.customBlocks.length >= 12) { App.toast(biTxt("เพิ่มบล็อกได้สูงสุด 12 บล็อก", "Max 12 custom blocks")); return; }
+        draft.customBlocks.push(makeCustomBlock(b.dataset.tplBlock));
+        commitDraftChange(true);
+        requestAnimationFrame(() => {
+          const cards = $$("[data-custom-block-card]", $("#studio-body"));
+          const last = cards[cards.length - 1];
+          if (last) last.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        });
+      };
+    });
+    bindMiniPreviewJump(body);
 
     // Security & System Health bindings
     const healthBtn = $("#btn-health-check", body);
@@ -2535,7 +3227,7 @@
   }
 
   function summarizeDiff(baseObj, nextObj) {
-    const keys = ["name", "role", "tagline", "photo", "altPhoto", "cvUrl", "available", "personal", "facts", "contact", "socials", "stats", "likes", "about", "experience", "skills", "projects", "gallery", "posts", "education", "certifications", "defaultPet", "defaultStyle"];
+    const keys = ["name", "role", "tagline", "photo", "altPhoto", "cvUrl", "available", "personal", "facts", "contact", "socials", "stats", "likes", "about", "experience", "skills", "projects", "gallery", "posts", "education", "certifications", "heroCard", "customBlocks", "defaultPet", "defaultStyle"];
     return keys.filter((k) => JSON.stringify(baseObj?.[k]) !== JSON.stringify(nextObj?.[k]));
   }
 
@@ -2568,6 +3260,10 @@
       if (Array.isArray(g.images)) {
         for (let j = 0; j < g.images.length; j++) g.images[j] = await mapUrl(g.images[j], `gallery-${i + 1}-${j + 1}`);
       }
+    }
+    for (let i = 0; i < (next.customBlocks || []).length; i++) {
+      const b = next.customBlocks[i];
+      b.image = await mapUrl(b.image, `block-${i + 1}`);
     }
     return next;
   }
@@ -2681,7 +3377,7 @@
   });
 
   window.addEventListener("studio:open", (e) => {
-    const reqTab = e.detail?.tab || "general";
+    const reqTab = e.detail?.tab || "card";
     const reqSec = e.detail?.sec || "";
     activeTab = reqTab;
     if (GH.isAuthenticated()) openStudio(false);

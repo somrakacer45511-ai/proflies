@@ -137,13 +137,16 @@
   }
 
   function renderOwnerRingMarkup(heroObj, extraClass = "") {
+    const showBadge = !P.heroCard || P.heroCard.showVerified !== false;
     return `<div class="owner-frame${heroObj.isCutout ? " is-cutout" : ""}${heroObj.isSticker ? " is-sticker" : ""}${extraClass ? ` ${extraClass}` : ""}">
       <div class="owner-ring-clip"><span class="owner-ring" aria-hidden="true"></span></div>
       <div class="owner-backdrop" aria-hidden="true"></div>
       <div class="owner-pop-clip"><img class="owner-photo" src="${esc(heroObj.src)}" alt="${esc(t(P.name))}"></div>
-      <span class="owner-verified" aria-hidden="true">✓</span>
+      ${showBadge ? '<span class="owner-verified" aria-hidden="true">✓</span>' : ""}
     </div>`;
   }
+
+  const getOwnerRibbonText = () => t(P.heroCard?.ribbon) || ui("owner_badge") || t(P.name);
 
   function syncOwnerPortraitView() {
     const heroObj = getOwnerHeroSrc();
@@ -154,7 +157,7 @@
     const im = $(".owner-photo", f);
     if (im && im.getAttribute("src") !== heroObj.src) im.src = heroObj.src;
     const label = $("#mascot .owner-badge span");
-    if (label) label.textContent = heroObj.isSticker ? (ui("sticker_hero_label") || ui("owner_badge") || t(P.name)) : (ui("owner_badge") || t(P.name));
+    if (label) label.textContent = heroObj.isSticker ? (ui("sticker_hero_label") || getOwnerRibbonText()) : getOwnerRibbonText();
   }
 
   function renderHero() {
@@ -162,6 +165,7 @@
     const fp = $("#formal-portrait");
     const ha = $("#hello-avatar");
     const fb = $("#hero-float-badges");
+    const hc = P.heroCard || {};
     if (P.photo) {
       const src = resolveImg(P.photo);
       const formalHeroObj = getOwnerHeroSrc(false);
@@ -179,15 +183,41 @@
         ha.innerHTML = `<img src="${esc(src)}" alt="${esc(t(P.name))}">`;
       }
       if (fb) {
-        const pills = ui("float_badges") || [];
-        fb.hidden = !pills.length;
-        fb.innerHTML = pills.map((label, i) => `<span class="float-pill float-pill-${i}">${esc(label)}</span>`).join("");
+        if (Array.isArray(hc.badges)) {
+          fb.hidden = !hc.badges.length;
+          fb.innerHTML = hc.badges.map((b, i) => {
+            const label = `${b.emoji ? `${b.emoji} ` : ""}${t(b.text)}`.trim();
+            return `<span class="float-pill float-pill-${i}" data-pill-color="${esc(b.color || "amber")}">${esc(label)}</span>`;
+          }).join("");
+        } else {
+          const pills = ui("float_badges") || [];
+          fb.hidden = !pills.length;
+          fb.innerHTML = pills.map((label, i) => `<span class="float-pill float-pill-${i}">${esc(label)}</span>`).join("");
+        }
       }
     } else {
       if (bm) bm.textContent = P.initials || "SD";
       if (fp) { fp.hidden = true; fp.innerHTML = ""; }
       if (ha) { ha.hidden = true; ha.innerHTML = ""; }
       if (fb) { fb.hidden = true; fb.innerHTML = ""; }
+    }
+
+    const nowPill = $("#hero-now-pill");
+    if (nowPill) {
+      const nowTxt = t(hc.nowLabel);
+      nowPill.hidden = !nowTxt;
+      nowPill.textContent = nowTxt ? `${hc.nowEmoji || "✨"} ${nowTxt}`.trim() : "";
+    }
+
+    const extraLinksEl = $("#hero-extra-links");
+    if (extraLinksEl) {
+      const links = Array.isArray(hc.extraLinks) ? hc.extraLinks.filter((l) => l && l.url && t(l.label)) : [];
+      extraLinksEl.hidden = !links.length;
+      extraLinksEl.innerHTML = links.map((l) => {
+        const u = safeUrl(l.url);
+        const isSelf = /^(mailto:|tel:)/i.test(u);
+        return `<a class="hero-extra-link" href="${esc(u)}"${isSelf ? "" : ' target="_blank" rel="noopener"'}><span>${esc(l.emoji || "🔗")}</span><span>${esc(t(l.label))}</span></a>`;
+      }).join("");
     }
 
     const badge = $("#status-badge");
@@ -249,6 +279,38 @@
       const set = words.map((w) => `<span>${esc(w)}</span><span>🐾</span>`).join("");
       $("#marquee").innerHTML = set.repeat(4);
     }
+  }
+
+  function renderCustomBlocks() {
+    const sec = $("#custom-showcase");
+    const grid = $("#custom-blocks-grid");
+    if (!sec || !grid) return;
+    const list = Array.isArray(P.customBlocks) ? P.customBlocks : [];
+    sec.hidden = !list.length;
+    if (!list.length) {
+      grid.innerHTML = "";
+      return;
+    }
+    grid.innerHTML = list.map((b, i) => {
+      const badge = t(b.badge);
+      const title = t(b.title);
+      const body = t(b.body);
+      const imgSrc = b.image ? resolveImg(b.image) : "";
+      const btnText = t(b.btnText);
+      const btnUrl = b.btnUrl ? safeUrl(b.btnUrl) : "";
+      const isSelf = /^(mailto:|tel:)/i.test(btnUrl);
+      return `<article class="custom-block tilt reveal" data-type="${esc(b.type || "highlight")}" data-accent="${esc(b.accent || "coral")}" data-d="${((i % 3) * 0.08).toFixed(2)}">
+        <div class="custom-block-head">
+          <span class="custom-block-emoji">${esc(b.emoji || "✨")}</span>
+          ${badge ? `<span class="custom-block-badge">${esc(badge)}</span>` : ""}
+        </div>
+        ${imgSrc ? `<div class="custom-block-media"><img src="${esc(imgSrc)}" alt="${esc(title)}" loading="lazy" /></div>` : ""}
+        ${title ? `<h3>${esc(title)}</h3>` : ""}
+        ${body ? `<p>${esc(body)}</p>` : ""}
+        ${btnUrl && btnText ? `<div class="custom-block-acts"><a class="btn btn-primary btn-sm" href="${esc(btnUrl)}"${isSelf ? "" : ' target="_blank" rel="noopener"'}>${esc(btnText)} ${icon("external")}</a></div>` : ""}
+      </article>`;
+    }).join("");
+    applyDelays(grid);
   }
 
   function applyDelays(container) {
@@ -675,13 +737,22 @@
     bubble.classList.remove("is-pop"); void bubble.offsetWidth; bubble.classList.add("is-pop");
   }
   function randomLine() {
-    const key = hasOwnerPhoto() ? "lines_owner" : (pet === "dog" ? "lines_dog" : "lines_cat");
-    const lines = ui(key);
+    if (hasOwnerPhoto()) {
+      const custom = t(P.heroCard?.bubbles);
+      const lines = Array.isArray(custom) && custom.length ? custom : ui("lines_owner");
+      let i; do { i = Math.floor(Math.random() * lines.length); } while (i === lastLine && lines.length > 1);
+      lastLine = i; return lines[i];
+    }
+    const lines = ui(pet === "dog" ? "lines_dog" : "lines_cat");
     let i; do { i = Math.floor(Math.random() * lines.length); } while (i === lastLine && lines.length > 1);
     lastLine = i; return lines[i];
   }
   function updateCount() {
-    $("#pet-count").textContent = petCount ? ui("pets").replace("{n}", petCount) : ui("pets_zero");
+    const pc = $("#pet-count");
+    if (!pc) return;
+    const show = !P.heroCard || P.heroCard.showGreetingCount !== false;
+    pc.hidden = !show;
+    pc.textContent = petCount ? ui("pets").replace("{n}", petCount) : ui("pets_zero");
   }
   function mountMascot() {
     const m = $("#mascot");
@@ -689,7 +760,7 @@
       const heroObj = getOwnerHeroSrc();
       m.classList.add("is-owner");
       m.setAttribute("aria-label", ui("pets_zero"));
-      m.innerHTML = `${renderOwnerRingMarkup(heroObj)}<div class="owner-badge"><span>${esc(ui("owner_badge"))}</span></div>`;
+      m.innerHTML = `${renderOwnerRingMarkup(heroObj)}<div class="owner-badge"><span>${esc(getOwnerRibbonText())}</span></div>`;
       const oImg = $(".owner-photo", m);
       if (oImg) {
         oImg.onerror = () => {
@@ -713,6 +784,7 @@
     $("#pet-toggle").title = ui(pet === "dog" ? "pet_to_cat" : "pet_to_dog");
     root.dataset.pet = pet;
     root.dataset.portraitMood = String(portraitMood);
+    root.dataset.frameStyle = P.heroCard?.frameStyle || "rainbow";
     say(randomLine());
   }
 
@@ -803,10 +875,17 @@
     say(randomLine()); playSound();
     const r = m.getBoundingClientRect();
     const x = e && e.clientX ? e.clientX : r.left + r.width / 2, y = e && e.clientY ? e.clientY : r.top + r.height / 3;
-    const emojis = hasOwnerPhoto() ? ["👋", "✨", "💻", "📷", "🐾"] : (pet === "dog" ? ["❤️", "🦴", "🐾", "💛"] : ["❤️", "🐟", "🐾", "💕"]);
+    const fxPacks = {
+      pets: ["🐶", "🐱", "🐾", "❤️", "🦴"],
+      tech: ["💻", "📷", "⚡", "🛠️", "✨"],
+      cyber: ["🛸", "💎", "⚡", "🔮", "✨"],
+      celebrate: ["🎉", "🏆", "🌟", "✨", "🚀"],
+    };
+    const chosenPack = P.heroCard?.fxPack && fxPacks[P.heroCard.fxPack];
+    const emojis = chosenPack || (hasOwnerPhoto() ? ["👋", "✨", "💻", "📷", "🐾"] : (pet === "dog" ? ["❤️", "🦴", "🐾", "💛"] : ["❤️", "🐟", "🐾", "💕"]));
     burst(x, y, emojis, 9);
     const ms = (UI[lang].milestones || {})[petCount];
-    if (ms) { toast(ms); rainPaws(hasOwnerPhoto() ? ["✨", "👋", "🐾"] : ["🐾", "❤️"], 24); }
+    if (ms) { toast(ms); rainPaws(chosenPack || (hasOwnerPhoto() ? ["✨", "👋", "🐾"] : ["🐾", "❤️"]), 24); }
   }
 
   /* ---------- decorations ---------- */
@@ -949,7 +1028,8 @@
   }
 
   const QUICK_EDIT_MAP = [
-    { sel: ".hero-card-foot", tab: "general", sec: "hero", th: "แก้ไขโปรไฟล์", en: "Edit Profile" },
+    { sel: ".hero-card-foot", tab: "card", sec: "card-visual", th: "🎨 แต่งการ์ด & ลูกเล่น", en: "🎨 Customize Card" },
+    { sel: "#custom-showcase .section-head", tab: "card", sec: "custom-blocks", th: "✨ แก้ไขกล่องลูกเล่น", en: "✨ Edit Extras" },
     { sel: "#about .section-head", tab: "about", sec: "about", th: "แก้ไขแนะนำตัว", en: "Edit About" },
     { sel: "#experience .section-head", tab: "work", sec: "experience", th: "แก้ไขประสบการณ์", en: "Edit Experience" },
     { sel: "#skills .section-head", tab: "work", sec: "skills", th: "แก้ไขทักษะ", en: "Edit Skills" },
@@ -981,7 +1061,7 @@
   function renderAll() {
     root.lang = lang;
     $$(".lang-switch button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-    renderBindings(); renderHero(); renderAbout(); renderExperience(); renderSkills(); renderProjects(); renderNotes(); renderEducation(); renderContact();
+    renderBindings(); renderHero(); renderCustomBlocks(); renderAbout(); renderExperience(); renderSkills(); renderProjects(); renderNotes(); renderEducation(); renderContact();
     mountMascot(); finalizeSections(); renderSectionEditButtons(); updateCount(); startRotator(); syncStyleUI();
     $("#sound-toggle").textContent = soundOn ? "🔊" : "🔇";
     $("#sound-toggle").setAttribute("aria-pressed", String(soundOn));
