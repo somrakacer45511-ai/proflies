@@ -17,6 +17,7 @@
   let lang = UI[root.lang] ? root.lang : "th";
   let pet = root.dataset.pet === "dog" ? "dog" : "cat";
   let filter = "__all";
+  let galFilter = "__all";
   let firstRender = true;
   let petCount = parseInt(store.get("petCount", "0"), 10) || 0;
   let soundOn = store.get("sound", "1") === "1";
@@ -27,6 +28,12 @@
   let galSlideIdx = new Map();
   let activeProjectIdx = -1;
   let activeGalleryIdx = -1;
+  let modalMediaTab = "photos";
+  let slideshowTimer = null;
+  let likedMap = (() => {
+    try { const parsed = JSON.parse(store.get("proflies_likes_v1", "{}")); return parsed && typeof parsed === "object" ? parsed : {}; }
+    catch (e) { return {}; }
+  })();
   const tempImageCache = new Map(); // Instant preview before GitHub Pages rebuilds
 
   /* ---------- helpers ---------- */
@@ -44,6 +51,16 @@
     return out;
   };
   const isContainAsset = (src) => /sticker|avatar/i.test(String(src || ""));
+  const isContainMedia = (src, item) => (item?.fit === "contain" ? true : (item?.fit === "cover" ? false : isContainAsset(src)));
+  const hasBeforeAfter = (item) => Boolean(item?.beforeImage && item?.afterImage && resolveImg(item.beforeImage) && resolveImg(item.afterImage));
+  const parseVideoInfo = (rawUrl) => {
+    const url = safeUrl(rawUrl || "");
+    if (!url) return { kind: "none", url: "" };
+    const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+    if (ytMatch) return { kind: "youtube", id: ytMatch[1], embedUrl: `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?rel=0`, url };
+    if (/\.(mp4|webm|ogg)(\?|#|$)/i.test(url) || /^blob:/i.test(url)) return { kind: "video", url };
+    return { kind: "link", url };
+  };
   const t = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v[lang] ?? v.th ?? v.en ?? "" : v ?? "");
   const ui = (k) => { const v = (UI[lang] && UI[lang][k]) ?? (UI.th && UI.th[k]); return v ?? ""; };
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -422,34 +439,52 @@
   }
 
   function renderProjects() {
-    const list = P.projects || [];
-    const gal = P.gallery || [];
-    $("#projects").hidden = !(list.length || gal.length);
-    const cats = [...new Set(list.map((p) => p.category).filter(Boolean))];
+    const rawList = P.projects || [];
+    const visProj = rawList
+      .map((item, origIdx) => ({ item, origIdx }))
+      .filter(({ item }) => !item.hidden)
+      .sort((a, b) => Number(Boolean(b.item.featured)) - Number(Boolean(a.item.featured)));
+
+    const rawGal = P.gallery || [];
+    const visGal = rawGal
+      .map((item, origIdx) => ({ item, origIdx }))
+      .filter(({ item }) => !item.hidden)
+      .sort((a, b) => Number(Boolean(b.item.featured)) - Number(Boolean(a.item.featured)));
+
+    $("#projects").hidden = !(visProj.length || visGal.length);
+    const cats = [...new Set(visProj.map(({ item }) => item.category).filter(Boolean))];
     if (filter !== "__all" && !cats.includes(filter)) filter = "__all";
     const filters = $("#project-filters");
     filters.hidden = cats.length < 2;
     filters.innerHTML = [["__all", ui("all")], ...cats.map((c) => [c, c])]
       .map(([v, l]) => `<button type="button" data-filter="${esc(v)}" aria-pressed="${v === filter}">${esc(l)}</button>`).join("");
 
-    $("#projects-grid").hidden = !list.length;
-    $("#projects-grid").innerHTML = list.map((p, i) => {
+    $("#projects-grid").hidden = !visProj.length;
+    $("#projects-grid").innerHTML = visProj.map(({ item: p, origIdx }, orderIdx) => {
       const title = t(p.title);
       const imgs = getMediaList(p);
-      const cur = imgs.length ? ((projSlideIdx.get(i) || 0) % imgs.length + imgs.length) % imgs.length : 0;
-      projSlideIdx.set(i, cur);
+      const cur = imgs.length ? ((projSlideIdx.get(origIdx) || 0) % imgs.length + imgs.length) % imgs.length : 0;
+      projSlideIdx.set(origIdx, cur);
       const activeSrc = imgs[cur] || "";
-      const cover = activeSrc
-        ? `<img class="media-img${isContainAsset(activeSrc) ? " is-contain" : ""}" src="${esc(resolveImg(activeSrc))}" alt="${esc(title)}" loading="lazy">${renderMediaControls(imgs, cur, "proj", i)}`
-        : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`;
+      const hasBA = hasBeforeAfter(p);
+      const useBA = hasBA && imgs.length <= 1;
+      const contain = activeSrc && isContainMedia(activeSrc, p);
+      const cover = useBA
+        ? renderBeforeAfterMarkup(p, title)
+        : (activeSrc
+            ? `<img class="media-img${contain ? " is-contain" : ""}" src="${esc(resolveImg(activeSrc))}" alt="${esc(title)}" loading="lazy">${renderMediaControls(imgs, cur, "proj", origIdx)}`
+            : `<span class="cover-emoji">${esc(p.emoji || "🐾")}</span>`);
+      const badgesHtml = (p.featured || p.videoUrl || (hasBA && !useBA))
+        ? `<div class="card-badges-tl">${p.featured ? `<span class="featured-pill">${esc(ui("featured_badge"))}</span>` : ""}${p.videoUrl ? `<span class="video-pill">🎬</span>` : ""}${hasBA && !useBA ? `<span class="video-pill">↔️ B/A</span>` : ""}</div>`
+        : "";
       const links = [
         p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
         p.repo && `<a href="${esc(safeUrl(p.repo))}" target="_blank" rel="noopener">${esc(ui("code"))} ${icon("github")}</a>`,
-        `<button type="button" class="project-more" data-project-idx="${i}">${esc(ui("details"))}</button>`,
+        `<button type="button" class="project-more" data-project-idx="${origIdx}">${esc(ui("details"))}</button>`,
       ].filter(Boolean);
       const hidden = filter !== "__all" && p.category !== filter;
-      return `<article class="project tilt reveal${hidden ? " is-hidden" : ""}" data-category="${esc(p.category || "")}" data-project-idx="${i}" data-d="${((i % 3) * 0.08).toFixed(2)}">
-        <div class="project-cover${activeSrc && isContainAsset(activeSrc) ? " is-contain-wrap" : ""}">${cover}</div>
+      return `<article class="project tilt reveal${p.featured ? " is-featured" : ""}${hidden ? " is-hidden" : ""}" data-category="${esc(p.category || "")}" data-project-idx="${origIdx}" data-d="${((orderIdx % 3) * 0.08).toFixed(2)}">
+        <div class="project-cover${!useBA && contain ? " is-contain-wrap" : ""}">${badgesHtml}${cover}</div>
         <div class="project-body">
           <p class="project-meta">${[p.year, p.category].filter(Boolean).map(esc).join(" · ")}</p>
           <h3>${esc(title)}</h3><p>${esc(t(p.desc))}</p>
@@ -459,24 +494,46 @@
     }).join("");
     applyDelays($("#projects-grid"));
 
-    const gb = $("#gallery-bar"), gg = $("#gallery-grid"), shuf = $("#gallery-shuffle");
-    const hasMulti = [...list, ...gal].some((x) => getMediaList(x).length > 1);
+    const gb = $("#gallery-bar"), gg = $("#gallery-grid"), shuf = $("#gallery-shuffle"), slBtn = $("#gallery-slideshow"), gFiltEl = $("#gallery-filters");
+    const hasMulti = [...visProj, ...visGal].some(({ item }) => getMediaList(item).length > 1);
+    const hasSlideshow = visGal.length > 1 || visGal.some(({ item }) => getMediaList(item).length > 1);
     if (shuf) shuf.hidden = !hasMulti;
+    if (slBtn) slBtn.hidden = !hasSlideshow;
+
+    const galCats = [...new Set(visGal.map(({ item }) => t(item.tag)).filter(Boolean))];
+    if (galFilter !== "__all" && !galCats.includes(galFilter)) galFilter = "__all";
+    if (gFiltEl) {
+      gFiltEl.hidden = galCats.length < 2;
+      gFiltEl.innerHTML = [["__all", ui("all")], ...galCats.map((c) => [c, c])]
+        .map(([v, l]) => `<button type="button" data-gal-filter="${esc(v)}" aria-pressed="${v === galFilter}">${esc(l)}</button>`).join("");
+    }
+
     if (gb && gg) {
-      gb.hidden = !gal.length;
-      gg.hidden = !gal.length;
-      gg.innerHTML = gal.map((g, i) => {
+      gb.hidden = !visGal.length;
+      gg.hidden = !visGal.length;
+      gg.innerHTML = visGal.map(({ item: g, origIdx }, orderIdx) => {
         const title = t(g.title);
         const tag = t(g.tag);
         const imgs = getMediaList(g);
-        const cur = imgs.length ? ((galSlideIdx.get(i) || 0) % imgs.length + imgs.length) % imgs.length : 0;
-        galSlideIdx.set(i, cur);
+        const cur = imgs.length ? ((galSlideIdx.get(origIdx) || 0) % imgs.length + imgs.length) % imgs.length : 0;
+        galSlideIdx.set(origIdx, cur);
         const activeSrc = imgs[cur] || "";
-        return `<article class="gallery-card tilt reveal" role="button" tabindex="0" data-gallery-idx="${i}" data-d="${((i % 2) * 0.08).toFixed(2)}" aria-label="${esc(title)}">
-          <div class="gallery-media${activeSrc && isContainAsset(activeSrc) ? " is-contain-wrap" : ""}">
-            ${tag ? `<span class="gallery-tag">${esc(tag)}</span>` : ""}
-            ${activeSrc ? `<img class="media-img${isContainAsset(activeSrc) ? " is-contain" : ""}" src="${esc(resolveImg(activeSrc))}" alt="${esc(title)}" loading="lazy">` : ""}
-            ${renderMediaControls(imgs, cur, "gal", i)}
+        const hasBA = hasBeforeAfter(g);
+        const useBA = hasBA && imgs.length <= 1;
+        const contain = activeSrc && isContainMedia(activeSrc, g);
+        const hiddenGal = galFilter !== "__all" && tag !== galFilter;
+        return `<article class="gallery-card tilt reveal${g.featured ? " is-featured" : ""}${hiddenGal ? " is-hidden" : ""}" role="button" tabindex="0" data-gal-cat="${esc(tag)}" data-gallery-idx="${origIdx}" data-d="${((orderIdx % 2) * 0.08).toFixed(2)}" aria-label="${esc(title)}">
+          <div class="gallery-media${!useBA && contain ? " is-contain-wrap" : ""}">
+            <div class="card-badges-tl">
+              ${g.featured ? `<span class="featured-pill">${esc(ui("featured_badge"))}</span>` : ""}
+              ${tag ? `<span class="gallery-tag">${esc(tag)}</span>` : ""}
+              ${g.videoUrl ? `<span class="video-pill">🎬</span>` : ""}
+              ${hasBA && !useBA ? `<span class="video-pill">↔️ B/A</span>` : ""}
+            </div>
+            ${useBA
+              ? renderBeforeAfterMarkup(g, title)
+              : (activeSrc ? `<img class="media-img${contain ? " is-contain" : ""}" src="${esc(resolveImg(activeSrc))}" alt="${esc(title)}" loading="lazy">` : "")}
+            ${useBA ? "" : renderMediaControls(imgs, cur, "gal", origIdx)}
           </div>
           <div class="gallery-body">
             <h4>${esc(title)}</h4>
@@ -503,7 +560,7 @@
     const wrap = $(scope === "proj" ? ".project-cover" : ".gallery-media", card);
     const im = $("img.media-img", wrap || card);
     const src = imgs[clean];
-    const contain = isContainAsset(src);
+    const contain = isContainMedia(src, item);
     if (wrap) wrap.classList.toggle("is-contain-wrap", contain);
     if (im) {
       im.classList.toggle("is-contain", contain);
@@ -623,11 +680,18 @@
       getModalFocusables(top)[0]?.focus?.();
     }
   }
+  function stopSlideshow() {
+    if (slideshowTimer) { clearInterval(slideshowTimer); slideshowTimer = null; }
+    $$("[data-slideshow-toggle]").forEach((b) => {
+      b.setAttribute("aria-pressed", "false");
+      b.textContent = `▶️ ${ui("slideshow_play")}`;
+    });
+  }
   function closeTopModal() {
     if (!modalStack.length) return false;
     const top = modalStack[modalStack.length - 1].el;
     if (top.id === "project-modal") activeProjectIdx = -1;
-    if (top.id === "gallery-modal") activeGalleryIdx = -1;
+    if (top.id === "gallery-modal") { activeGalleryIdx = -1; stopSlideshow(); }
     closeModal(top);
     if (top.id === "studio-backdrop" || top.id === "auth-modal") {
       window.dispatchEvent(new CustomEvent("studio:modal-closed", { detail: { id: top.id } }));
@@ -635,9 +699,109 @@
     return true;
   }
 
+  function startGallerySlideshow(startIdx = 0) {
+    const visible = (P.gallery || []).map((item, idx) => ({ item, idx })).filter((x) => !x.item.hidden);
+    if (!visible.length) return;
+    stopSlideshow();
+    const target = visible.some((x) => x.idx === startIdx) ? startIdx : visible[0].idx;
+    if (activeGalleryIdx !== target || $("#gallery-modal")?.hidden) {
+      openGalleryModal(target, true);
+    }
+    modalMediaTab = "photos";
+    slideshowTimer = setInterval(() => {
+      if ($("#gallery-modal")?.hidden || activeGalleryIdx < 0) { stopSlideshow(); return; }
+      const item = P.gallery?.[activeGalleryIdx];
+      const imgs = getMediaList(item);
+      const cur = galSlideIdx.get(activeGalleryIdx) || 0;
+      if (imgs.length > 1 && cur + 1 < imgs.length) {
+        stepModalMedia("gal", activeGalleryIdx, cur + 1);
+      } else {
+        const curPos = visible.findIndex((x) => x.idx === activeGalleryIdx);
+        const nextEntry = visible[(curPos + 1) % visible.length];
+        if (nextEntry) openGalleryModal(nextEntry.idx, true);
+      }
+    }, 3400);
+    $$("[data-slideshow-toggle]").forEach((b) => {
+      b.setAttribute("aria-pressed", "true");
+      b.textContent = `⏸️ ${ui("slideshow_pause")}`;
+    });
+  }
+
+  function renderBeforeAfterMarkup(item, title) {
+    const contain = isContainMedia(item.afterImage || item.beforeImage, item);
+    return `
+      <div class="ba-compare${contain ? " is-contain" : ""}">
+        <img src="${esc(resolveImg(item.afterImage))}" alt="${esc(title)} (${esc(ui("after_lbl"))})" />
+        <div class="ba-before-wrap">
+          <img src="${esc(resolveImg(item.beforeImage))}" alt="${esc(title)} (${esc(ui("before_lbl"))})" />
+        </div>
+        <div class="ba-divider"><span class="ba-handle" aria-hidden="true">⇄</span></div>
+        <span class="ba-lbl ba-lbl-before">${esc(ui("before_lbl"))}</span>
+        <span class="ba-lbl ba-lbl-after">${esc(ui("after_lbl"))}</span>
+        <input type="range" class="ba-range" min="0" max="100" value="50" aria-label="${esc(ui("ba_slider_aria"))}" />
+      </div>`;
+  }
+
+  function renderModalModeBar(barEl, scope, idx, item, imgsCount) {
+    if (!barEl) return;
+    const hasBA = hasBeforeAfter(item);
+    const hasVid = Boolean(item?.videoUrl);
+    const visGalCount = scope === "gal" ? (P.gallery || []).filter((g) => !g.hidden).length : 0;
+    const canSlide = scope === "gal" && (visGalCount > 1 || imgsCount > 1);
+    if (!hasBA && !hasVid && !canSlide) {
+      barEl.hidden = true;
+      barEl.innerHTML = "";
+      return;
+    }
+    const pills = [];
+    if (imgsCount > 0 || !hasBA) {
+      pills.push(`<button type="button" class="modal-mode-btn" data-modal-mode="photos" data-modal-scope2="${scope}" data-modal-idx2="${idx}" aria-pressed="${String(modalMediaTab === "photos")}">${esc(ui("view_photos"))}</button>`);
+    }
+    if (hasBA) {
+      pills.push(`<button type="button" class="modal-mode-btn" data-modal-mode="compare" data-modal-scope2="${scope}" data-modal-idx2="${idx}" aria-pressed="${String(modalMediaTab === "compare")}">↔️ ${esc(ui("before_lbl"))} / ${esc(ui("after_lbl"))}</button>`);
+    }
+    if (hasVid) {
+      pills.push(`<button type="button" class="modal-mode-btn" data-modal-mode="video" data-modal-scope2="${scope}" data-modal-idx2="${idx}" aria-pressed="${String(modalMediaTab === "video")}">${esc(ui("video_demo"))}</button>`);
+    }
+    const slideBtn = canSlide
+      ? `<button type="button" class="modal-mode-btn" data-slideshow-toggle="1" aria-pressed="${String(Boolean(slideshowTimer))}">${slideshowTimer ? `⏸️ ${esc(ui("slideshow_pause"))}` : `▶️ ${esc(ui("slideshow_play"))}`}</button>`
+      : "";
+    barEl.hidden = false;
+    barEl.innerHTML = `<div class="modal-mode-pills">${pills.join("")}</div>${slideBtn}`;
+  }
+
+  function renderReactionAndShare(key, hash) {
+    const st = likedMap[key] || { count: 0, liked: false };
+    return `
+      <button type="button" class="project-more reaction-btn${st.liked ? " is-liked" : ""}" data-react-key="${esc(key)}">${st.liked ? "❤️" : "🤍"} <span>${st.count || (lang === "en" ? "Like" : "ถูกใจ")}</span></button>
+      <button type="button" class="project-more" data-share-hash="${esc(hash)}">🔗 <span>${esc(ui("share_item"))}</span></button>
+    `;
+  }
+
   /* ---------- modals ---------- */
-  function renderModalMedia(container, imgs, curIdx, title, scope, idx, fallbackEmoji = "") {
+  function renderModalMedia(container, imgs, curIdx, title, scope, idx, fallbackEmoji = "", item = null) {
     if (!container) return;
+    const hasBA = hasBeforeAfter(item);
+    const hasVid = Boolean(item?.videoUrl);
+    if (modalMediaTab === "video" && hasVid) {
+      const v = parseVideoInfo(item.videoUrl);
+      container.classList.remove("has-thumbs", "is-contain-wrap");
+      container.classList.add("has-media");
+      if (v.kind === "youtube") {
+        container.innerHTML = `<div class="modal-video-stage"><iframe src="${esc(v.embedUrl)}" title="${esc(title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+      } else if (v.kind === "video") {
+        container.innerHTML = `<div class="modal-video-stage"><video controls playsinline preload="metadata" src="${esc(v.url)}"></video></div>`;
+      } else {
+        container.innerHTML = `<div class="modal-video-stage"><div class="modal-video-fallback"><p>🎬 ${esc(title)}</p><a class="btn btn-primary btn-sm" href="${esc(v.url)}" target="_blank" rel="noopener">${esc(ui("watch_video_src"))}</a></div></div>`;
+      }
+      return;
+    }
+    if ((modalMediaTab === "compare" && hasBA) || (!imgs.length && hasBA)) {
+      container.classList.remove("has-thumbs", "is-contain-wrap");
+      container.classList.add("has-media");
+      container.innerHTML = `<div class="modal-stage">${renderBeforeAfterMarkup(item, title)}</div>`;
+      return;
+    }
     if (!imgs.length) {
       container.classList.remove("has-thumbs", "has-media", "is-contain-wrap");
       container.innerHTML = fallbackEmoji ? `<span class="cover-emoji">${esc(fallbackEmoji)}</span>` : "";
@@ -645,7 +809,7 @@
     }
     const clean = ((curIdx % imgs.length) + imgs.length) % imgs.length;
     const activeSrc = imgs[clean];
-    const contain = isContainAsset(activeSrc);
+    const contain = isContainMedia(activeSrc, item);
     container.classList.add("has-media");
     container.classList.toggle("has-thumbs", imgs.length > 1);
     container.classList.toggle("is-contain-wrap", contain);
@@ -665,21 +829,36 @@
       ` : ""}`;
   }
 
-  function openProjectModal(idx) {
+  function openProjectModal(idx, resetTab = true) {
     const p = (P.projects || [])[idx];
     if (!p) return;
     activeProjectIdx = idx;
     const title = t(p.title);
     const imgs = getMediaList(p);
+    if (resetTab) modalMediaTab = (!imgs.length && hasBeforeAfter(p)) ? "compare" : "photos";
     const cur = projSlideIdx.get(idx) || 0;
-    renderModalMedia($("#pm-cover"), imgs, cur, title, "proj", idx, p.emoji || "🐾");
-    $("#pm-meta").textContent = [p.year, p.category].filter(Boolean).join(" · ");
+    renderModalMedia($("#pm-cover"), imgs, cur, title, "proj", idx, p.emoji || "🐾", p);
+    renderModalModeBar($("#pm-video-bar"), "proj", idx, p, imgs.length);
+    $("#pm-meta").textContent = [p.featured ? ui("featured_badge") : "", p.year, p.category].filter(Boolean).join(" · ");
     $("#pm-title").textContent = title;
     $("#pm-desc").textContent = t(p.desc);
+    const cs = p.caseStudy || {};
+    const csCards = [
+      [ui("case_problem"), t(cs.problem)],
+      [ui("case_solution"), t(cs.solution)],
+      [ui("case_impact"), t(cs.impact)],
+    ].filter(([, val]) => val);
+    const csEl = $("#pm-case");
+    if (csEl) {
+      csEl.hidden = !csCards.length;
+      csEl.innerHTML = csCards.map(([k, v]) => `<div class="pm-case-box"><strong>${esc(k)}</strong><p>${esc(v)}</p></div>`).join("");
+    }
     $("#pm-tags").innerHTML = (p.tags || []).map((g) => `<span class="chip">${esc(g)}</span>`).join("");
     $("#pm-links").innerHTML = [
       p.url && `<a href="${esc(safeUrl(p.url))}" target="_blank" rel="noopener">${esc(ui("view"))} ${icon("external")}</a>`,
       p.repo && `<a href="${esc(safeUrl(p.repo))}" target="_blank" rel="noopener">${esc(ui("code"))} ${icon("github")}</a>`,
+      p.videoUrl && `<a href="${esc(safeUrl(p.videoUrl))}" target="_blank" rel="noopener">🎬 ${esc(ui("video_demo").replace(/^🎬\s*/, ""))}</a>`,
+      renderReactionAndShare(`proj:${idx}`, `#project=${idx}`),
     ].filter(Boolean).join("");
     openModal($("#project-modal"), $("#pm-close"));
   }
@@ -695,20 +874,29 @@
   }
   function closeNoteModal() { closeModal($("#note-modal")); }
 
-  function openGalleryModal(idx) {
+  function openGalleryModal(idx, resetTab = true) {
     const g = (P.gallery || [])[idx];
     if (!g) return;
     activeGalleryIdx = idx;
     const title = t(g.title);
     const imgs = getMediaList(g);
+    if (resetTab) modalMediaTab = (!imgs.length && hasBeforeAfter(g)) ? "compare" : "photos";
     const cur = galSlideIdx.get(idx) || 0;
-    renderModalMedia($("#gm-media"), imgs, cur, title, "gal", idx, "");
-    $("#gm-tag").textContent = t(g.tag) || "";
+    renderModalMedia($("#gm-media"), imgs, cur, title, "gal", idx, "", g);
+    renderModalModeBar($("#gm-video-bar"), "gal", idx, g, imgs.length);
+    $("#gm-tag").textContent = [g.featured ? ui("featured_badge") : "", t(g.tag)].filter(Boolean).join(" · ");
     $("#gm-title").textContent = title;
     $("#gm-caption").textContent = t(g.caption) || "";
+    const actEl = $("#gm-actions-bar");
+    if (actEl) {
+      actEl.innerHTML = [
+        g.videoUrl && `<a href="${esc(safeUrl(g.videoUrl))}" target="_blank" rel="noopener">${esc(ui("watch_video_src"))}</a>`,
+        renderReactionAndShare(`gal:${idx}`, `#gallery=${idx}`),
+      ].filter(Boolean).join("");
+    }
     openModal($("#gallery-modal"), $("#gm-close"));
   }
-  function closeGalleryModal() { closeModal($("#gallery-modal")); activeGalleryIdx = -1; }
+  function closeGalleryModal() { stopSlideshow(); closeModal($("#gallery-modal")); activeGalleryIdx = -1; }
 
   function stepModalMedia(scope, idx, targetSlide) {
     const arr = scope === "proj" ? P.projects || [] : P.gallery || [];
@@ -717,7 +905,15 @@
     const imgs = getMediaList(item);
     if (!imgs.length) return;
     const clean = ((targetSlide % imgs.length) + imgs.length) % imgs.length;
+    modalMediaTab = "photos";
     updateCardSlide(scope, idx, clean, true);
+    renderModalModeBar(
+      scope === "proj" ? $("#pm-video-bar") : $("#gm-video-bar"),
+      scope,
+      idx,
+      item,
+      imgs.length
+    );
     renderModalMedia(
       scope === "proj" ? $("#pm-cover") : $("#gm-media"),
       imgs,
@@ -725,7 +921,8 @@
       t(item.title),
       scope,
       idx,
-      scope === "proj" ? item.emoji || "🐾" : ""
+      scope === "proj" ? item.emoji || "🐾" : "",
+      item
     );
   }
 
@@ -1244,6 +1441,20 @@
       $$("#projects-grid .project").forEach((c) => { const show = filter === "__all" || c.dataset.category === filter; c.classList.toggle("is-hidden", !show); if (show) c.classList.add("is-visible"); });
     });
 
+    $("#gallery-filters")?.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-gal-filter]"); if (!b) return;
+      galFilter = b.dataset.galFilter;
+      $$("#gallery-filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      $$("#gallery-grid .gallery-card").forEach((c) => { const show = galFilter === "__all" || c.dataset.galCat === galFilter; c.classList.toggle("is-hidden", !show); if (show) c.classList.add("is-visible"); });
+    });
+
+    document.addEventListener("input", (e) => {
+      const rng = e.target.closest?.(".ba-range");
+      if (!rng) return;
+      const box = rng.closest(".ba-compare");
+      if (box) box.style.setProperty("--ba", `${rng.value}%`);
+    });
+
     const handleCardMediaControl = (e) => {
       const btn = e.target.closest("[data-media-scope]");
       if (!btn) return false;
@@ -1261,10 +1472,30 @@
     };
 
     const handleModalMediaControl = (e) => {
+      const modeBtn = e.target.closest("[data-modal-mode]");
+      if (modeBtn) {
+        e.stopPropagation();
+        const scope = modeBtn.dataset.modalScope2;
+        const idx = Number(modeBtn.dataset.modalIdx2);
+        modalMediaTab = modeBtn.dataset.modalMode;
+        if (modalMediaTab !== "photos") stopSlideshow();
+        if (scope === "proj") openProjectModal(idx, false);
+        else openGalleryModal(idx, false);
+        playSound();
+        return true;
+      }
+      const slBtn = e.target.closest("[data-slideshow-toggle]");
+      if (slBtn) {
+        e.stopPropagation();
+        if (slideshowTimer) stopSlideshow();
+        else startGallerySlideshow(activeGalleryIdx >= 0 ? activeGalleryIdx : 0);
+        return true;
+      }
       const btn = e.target.closest("[data-modal-scope]");
       if (!btn) return false;
       e.stopPropagation();
       e.preventDefault();
+      stopSlideshow();
       const scope = btn.dataset.modalScope;
       const idx = Number(btn.dataset.modalIdx);
       const map = scope === "proj" ? projSlideIdx : galSlideIdx;
@@ -1276,16 +1507,54 @@
       return true;
     };
 
+    document.addEventListener("click", async (e) => {
+      const rBtn = e.target.closest("[data-react-key]");
+      if (rBtn) {
+        e.stopPropagation();
+        const k = rBtn.dataset.reactKey;
+        const cur = likedMap[k] || { count: 0, liked: false };
+        cur.liked = !cur.liked;
+        cur.count = Math.max(0, (cur.count || 0) + (cur.liked ? 1 : -1));
+        likedMap[k] = cur;
+        store.set("proflies_likes_v1", JSON.stringify(likedMap));
+        rBtn.classList.toggle("is-liked", cur.liked);
+        rBtn.innerHTML = `${cur.liked ? "❤️" : "🤍"} <span>${cur.count || (lang === "en" ? "Like" : "ถูกใจ")}</span>`;
+        if (cur.liked) {
+          playSound();
+          toast(ui("item_liked"));
+          burst(e.clientX, e.clientY, ["❤️", "👏", "✨"], 8);
+        }
+        return;
+      }
+      const sBtn = e.target.closest("[data-share-hash]");
+      if (sBtn) {
+        e.stopPropagation();
+        const full = `${location.href.split("#")[0]}${sBtn.dataset.shareHash}`;
+        if (navigator.share) {
+          try { await navigator.share({ title: document.title, url: full }); return; } catch (err) { if (err?.name === "AbortError") return; }
+        }
+        try { await navigator.clipboard.writeText(full); } catch (err) {}
+        toast(ui("item_shared_ok"));
+        burst(e.clientX, e.clientY, ["🔗", "✨"], 6);
+      }
+    });
+
+    $("#gallery-slideshow")?.addEventListener("click", () => {
+      const visCards = $$("#gallery-grid .gallery-card:not(.is-hidden)");
+      const firstIdx = visCards.length ? Number(visCards[0].dataset.galleryIdx) : 0;
+      startGallerySlideshow(firstIdx);
+    });
+
     $("#gallery-shuffle")?.addEventListener("click", (e) => {
       let switched = 0;
       (P.projects || []).forEach((p, i) => {
-        if (getMediaList(p).length > 1) {
+        if (!p.hidden && getMediaList(p).length > 1) {
           updateCardSlide("proj", i, (projSlideIdx.get(i) || 0) + 1, true);
           switched++;
         }
       });
       (P.gallery || []).forEach((g, i) => {
-        if (getMediaList(g).length > 1) {
+        if (!g.hidden && getMediaList(g).length > 1) {
           updateCardSlide("gal", i, (galSlideIdx.get(i) || 0) + 1, true);
           switched++;
         }
@@ -1298,6 +1567,7 @@
     });
 
     $("#projects-grid").addEventListener("click", (e) => {
+      if (e.target.closest(".ba-range")) return;
       if (handleCardMediaControl(e)) return;
       if (e.target.closest("a")) return;
       const card = e.target.closest("[data-project-idx]");
@@ -1310,12 +1580,13 @@
     });
 
     $("#gallery-grid")?.addEventListener("click", (e) => {
+      if (e.target.closest(".ba-range")) return;
       if (handleCardMediaControl(e)) return;
       const card = e.target.closest("[data-gallery-idx]");
       if (card) openGalleryModal(Number(card.dataset.galleryIdx));
     });
     $("#gallery-grid")?.addEventListener("keydown", (e) => {
-      if (e.target.closest("[data-media-scope]")) return;
+      if (e.target.closest("[data-media-scope], .ba-range")) return;
       if (e.key === "Enter" || e.key === " ") {
         const card = e.target.closest("[data-gallery-idx]");
         if (card) { e.preventDefault(); openGalleryModal(Number(card.dataset.galleryIdx)); }
@@ -1369,8 +1640,32 @@
 
     addEventListener("pointermove", (e) => { px = e.clientX; py = e.clientY; if (!eyeRaf) eyeRaf = requestAnimationFrame(moveEyes); }, { passive: true });
     addEventListener("scroll", onScroll, { passive: true }); addEventListener("resize", onScroll);
+    addEventListener("hashchange", handleHashDeepLink);
     onScroll();
     addEventListener("beforeprint", () => $$(".reveal").forEach((el) => el.classList.add("is-visible")));
+  }
+
+  let deepLinkedHash = "";
+  function handleHashDeepLink() {
+    const h = String(location.hash || "");
+    if (!h || h === deepLinkedHash) return;
+    const mp = h.match(/^#project=(\d+)$/);
+    if (mp) {
+      const idx = Number(mp[1]);
+      if (P.projects?.[idx] && !P.projects[idx].hidden) {
+        deepLinkedHash = h;
+        openProjectModal(idx);
+      }
+      return;
+    }
+    const mg = h.match(/^#gallery=(\d+)$/);
+    if (mg) {
+      const idx = Number(mg[1]);
+      if (P.gallery?.[idx] && !P.gallery[idx].hidden) {
+        deepLinkedHash = h;
+        openGalleryModal(idx);
+      }
+    }
   }
 
   /* ---------- public interface (no secrets) ---------- */
@@ -1405,7 +1700,9 @@
   setupScrollSpy();
   setupPawTrail();
   setupTilt();
-  loadProfileFromStore();
+  Promise.resolve(loadProfileFromStore()).finally(() => {
+    requestAnimationFrame(handleHashDeepLink);
+  });
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).catch(() => {});
   }

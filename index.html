@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' data: blob: https:; frame-src 'self' https://www.youtube-nocookie.com; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <title>นาย สมรักษ์ ดิษสละ · พนักงานช่วยด้านสาธารณสุขและสารสนเทศ</title>
   <meta name="description" content="โปรไฟล์และประวัติการทำงานของ นาย สมรักษ์ ดิษสละ — พนักงานช่วยด้านสาธารณสุขและสารสนเทศ สำนักงานสัตวแพทย์สาธารณสุข เชี่ยวชาญไอที ถ่ายภาพ AI และดูแลสัตว์เลี้ยง" />
@@ -192,12 +192,17 @@
       <div class="showcase-bar reveal" id="gallery-bar" hidden>
         <h3 class="sub-title showcase-sub" id="gallery-heading" data-i18n="gallery_title"></h3>
         <div class="showcase-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="gallery-slideshow" hidden>
+            <span aria-hidden="true">▶️</span>
+            <span data-i18n="slideshow_play"></span>
+          </button>
           <button type="button" class="btn btn-ghost btn-sm" id="gallery-shuffle">
             <span aria-hidden="true">🔄</span>
             <span data-i18n="shuffle_covers"></span>
           </button>
         </div>
       </div>
+      <div class="filters reveal" id="gallery-filters" role="group" aria-label="Filter showcase gallery" hidden></div>
       <div class="gallery-bento" id="gallery-grid" hidden></div>
     </section>
 
@@ -259,10 +264,12 @@
     <div class="modal-card project-modal-card">
       <button type="button" class="modal-close" id="pm-close" aria-label="Close">✕</button>
       <div class="pm-cover" id="pm-cover"></div>
+      <div class="modal-mode-bar" id="pm-video-bar" hidden></div>
       <div class="pm-body">
         <p class="project-meta" id="pm-meta"></p>
         <h3 id="pm-title"></h3>
         <p class="pm-desc" id="pm-desc"></p>
+        <div class="pm-case-grid" id="pm-case" hidden></div>
         <div class="tags" id="pm-tags"></div>
         <div class="project-links" id="pm-links"></div>
       </div>
@@ -338,10 +345,12 @@
     <div class="modal-card gallery-modal-card">
       <button type="button" class="modal-close" id="gm-close" aria-label="Close">✕</button>
       <div class="gm-media" id="gm-media"></div>
+      <div class="modal-mode-bar" id="gm-video-bar" hidden></div>
       <div class="pm-body">
         <p class="project-meta" id="gm-tag"></p>
         <h3 id="gm-title"></h3>
         <p class="pm-desc" id="gm-caption"></p>
+        <div class="project-links" id="gm-actions-bar"></div>
       </div>
     </div>
   </div>

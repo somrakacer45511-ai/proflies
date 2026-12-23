@@ -1082,6 +1082,10 @@
             <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-deck-upload="${esc(scope)}" data-deck-idx="${idx}" />
           </label>
           <button type="button" class="btn btn-ghost btn-sm" data-deck-addurl="${esc(scope)}" data-deck-idx="${idx}">${esc(t.add_img_url)}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-vault-pick="${esc(scope)}" data-vault-idx="${idx}">🗂️ ${esc(biTxt("จากคลังรูป", "From Vault"))}</button>
+        </div>
+        <div class="drop-upload-zone" tabindex="0" data-drop-scope="${esc(scope)}" data-drop-idx="${idx}">
+          <span>🖱️ ${esc(biTxt("ลากไฟล์รูปหลายใบมาวางตรงนี้ หรือกด Ctrl+V วางภาพที่ก๊อปปี้มาได้เลย (สูงสุด 8 รูป)", "Drag & drop multiple images here, or press Ctrl+V to paste clipboard image (max 8)"))}</span>
         </div>
         ${list.length ? `<div class="img-deck">
           ${list.map((src, di) => `
@@ -1090,6 +1094,7 @@
               ${di === 0 ? `<span class="img-cover-pill">${esc(t.cover_badge)}</span>` : ""}
               <div class="img-deck-actions">
                 ${di > 0 ? `<button type="button" data-deck-cover="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" title="${esc(t.set_cover)}">★</button>` : ""}
+                <button type="button" data-crop-src="${esc(src)}" data-crop-scope="${esc(scope)}" data-crop-idx="${idx}" data-crop-pos="${di}" title="${esc(biTxt("ครอป/หมุน", "Crop/Rotate"))}">✂️</button>
                 <button type="button" data-deck-move="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" data-dir="-1" title="←">‹</button>
                 <button type="button" data-deck-move="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" data-dir="1" title="→">›</button>
                 <button type="button" class="del" data-deck-del="${esc(scope)}" data-deck-idx="${idx}" data-deck-pos="${di}" title="${esc(t.remove)}">✕</button>
@@ -1113,8 +1118,8 @@
     const imgs = new Set();
     if (safeProf.photo) imgs.add(safeProf.photo);
     if (safeProf.altPhoto) imgs.add(safeProf.altPhoto);
-    (safeProf.projects || []).forEach((p) => { if (p.image) imgs.add(p.image); (p.images || []).forEach((u) => imgs.add(u)); });
-    (safeProf.gallery || []).forEach((g) => { if (g.image) imgs.add(g.image); (g.images || []).forEach((u) => imgs.add(u)); });
+    (safeProf.projects || []).forEach((p) => { if (p.image) imgs.add(p.image); if (p.beforeImage) imgs.add(p.beforeImage); if (p.afterImage) imgs.add(p.afterImage); (p.images || []).forEach((u) => imgs.add(u)); });
+    (safeProf.gallery || []).forEach((g) => { if (g.image) imgs.add(g.image); if (g.beforeImage) imgs.add(g.beforeImage); if (g.afterImage) imgs.add(g.afterImage); (g.images || []).forEach((u) => imgs.add(u)); });
     (safeProf.customBlocks || []).forEach((b) => { if (b.image) imgs.add(b.image); });
     const imgArr = Array.from(imgs);
     let broken = [];
@@ -1142,7 +1147,7 @@
     (safeProf.stats || []).forEach((s) => chkBi(s.label));
     (safeProf.experience || []).forEach((x) => { chkBi(x.title); chkBi(x.org); chkBi(x.period); chkArrBi(x.points); });
     (safeProf.skills || []).forEach((g) => { chkBi(g.group); (g.items || []).forEach((it) => chkBi(it.name)); });
-    (safeProf.projects || []).forEach((p) => { chkBi(p.title); chkBi(p.desc); });
+    (safeProf.projects || []).forEach((p) => { chkBi(p.title); chkBi(p.desc); if (p.caseStudy) { chkBi(p.caseStudy.problem); chkBi(p.caseStudy.solution); chkBi(p.caseStudy.impact); } });
     (safeProf.gallery || []).forEach((g) => { chkBi(g.tag); chkBi(g.title); chkBi(g.caption); });
     (safeProf.posts || []).forEach((p) => { chkBi(p.tag); chkBi(p.title); chkBi(p.body); });
     (safeProf.education || []).forEach((e) => { chkBi(e.degree); chkBi(e.school); chkBi(e.period); });
@@ -1877,21 +1882,74 @@
     const edu = draft.education || [];
     const certs = draft.certifications || [];
 
+    const fitOptions = (cur) => `
+      <option value="auto" ${!cur || cur === "auto" ? "selected" : ""}>${biTxt("ภาพ: อัตโนมัติ (Auto)", "Fit: Auto")}</option>
+      <option value="cover" ${cur === "cover" ? "selected" : ""}>${biTxt("ภาพ: เต็มกรอบ (Cover)", "Fit: Cover")}</option>
+      <option value="contain" ${cur === "contain" ? "selected" : ""}>${biTxt("ภาพ: เห็นเต็มใบ (Contain)", "Fit: Contain")}</option>`;
+
+    const baPairHtml = (scope, idx, item) => `
+      <div class="adm-grid-2">
+        <div class="adm-field">
+          <label>${biTxt("ภาพก่อนทำ (Before)", "Before Image")}</label>
+          <div class="photo-preview-row">
+            ${item.beforeImage ? `<img class="photo-thumb" src="${esc(resolveSafeImg(item.beforeImage))}" alt="before" />` : ""}
+            <input class="adm-input" type="text" data-arr="${esc(scope)}" data-idx="${idx}" data-key="beforeImage" value="${esc(item.beforeImage || "")}" placeholder="Before..." />
+            ${item.beforeImage ? `<button type="button" class="adm-icon-sm" data-crop-src="${esc(item.beforeImage)}" data-crop-path="${esc(scope)}.${idx}.beforeImage" title="${esc(biTxt("ครอป/หมุน", "Crop/Rotate"))}">✂️</button><button type="button" class="adm-icon-sm del" data-clear-img="${esc(scope)}.${idx}.beforeImage" title="${esc(t.clear_img)}">✕</button>` : ""}
+            <button type="button" class="adm-icon-sm" data-vault-pick="${esc(scope)}" data-vault-idx="${idx}" data-vault-key="beforeImage" title="${esc(biTxt("เลือกจากคลัง", "Vault"))}">🗂️</button>
+            <label class="btn btn-ghost btn-sm">
+              ${esc(t.upload_img)}
+              <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-ba="${esc(scope)}.${idx}.beforeImage" data-prefix="${esc(scope)}-${idx + 1}-before" />
+            </label>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label>${biTxt("ภาพหลังทำ (After)", "After Image")}</label>
+          <div class="photo-preview-row">
+            ${item.afterImage ? `<img class="photo-thumb" src="${esc(resolveSafeImg(item.afterImage))}" alt="after" />` : ""}
+            <input class="adm-input" type="text" data-arr="${esc(scope)}" data-idx="${idx}" data-key="afterImage" value="${esc(item.afterImage || "")}" placeholder="After..." />
+            ${item.afterImage ? `<button type="button" class="adm-icon-sm" data-crop-src="${esc(item.afterImage)}" data-crop-path="${esc(scope)}.${idx}.afterImage" title="${esc(biTxt("ครอป/หมุน", "Crop/Rotate"))}">✂️</button><button type="button" class="adm-icon-sm del" data-clear-img="${esc(scope)}.${idx}.afterImage" title="${esc(t.clear_img)}">✕</button>` : ""}
+            <button type="button" class="adm-icon-sm" data-vault-pick="${esc(scope)}" data-vault-idx="${idx}" data-vault-key="afterImage" title="${esc(biTxt("เลือกจากคลัง", "Vault"))}">🗂️</button>
+            <label class="btn btn-ghost btn-sm">
+              ${esc(t.upload_img)}
+              <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-ba="${esc(scope)}.${idx}.afterImage" data-prefix="${esc(scope)}-${idx + 1}-after" />
+            </label>
+          </div>
+        </div>
+      </div>`;
+
     return `
       ${renderFilterBar("portfolio", portfolioFilter)}
-      <h3 class="adm-section-title" data-adm-sec="gallery">${biTxt("แกลเลอรี Showcase & ภาพถ่ายผลงาน (Gallery)", "Showcase Gallery")} <button type="button" class="btn btn-ghost btn-sm" data-add="gallery">${esc(t.add)}</button></h3>
+      <h3 class="adm-section-title" data-adm-sec="gallery">
+        ${biTxt("แกลเลอรี Showcase & ภาพถ่ายผลงาน (Gallery)", "Showcase Gallery")}
+        <div>
+          <button type="button" class="btn btn-ghost btn-sm" data-open-vault="1">🗂️ ${biTxt("คลังรูป", "Media Vault")}</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-add="gallery">${esc(t.add)}</button>
+        </div>
+      </h3>
+      <div class="quick-drop-bar" data-quick-drop="gallery">
+        <small><strong>⚡ ${biTxt("สร้าง Showcase ด่วนจากรูป:", "Quick Drop Showcase:")}</strong> ${biTxt("ลากรูป 1–8 ใบมาปล่อยตรงนี้ หรือกด Ctrl+V วางภาพเพื่อสร้างการ์ดทันที", "Drop 1–8 photos here (or Ctrl+V) to auto-create a card")}</small>
+        <label class="btn btn-primary btn-sm">
+          + ${biTxt("โยนรูปสร้างการ์ดใหม่", "Drop / Pick Photos")}
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-quick-drop-inp="gallery" />
+        </label>
+      </div>
       ${gallery.map((g, i) => `
         <div class="adm-card" data-filter-text="${esc(`${biGet(g.tag, "th")} ${biGet(g.tag, "en")} ${biGet(g.title, "th")} ${biGet(g.title, "en")} ${biGet(g.caption, "th")} ${biGet(g.caption, "en")}`.toLowerCase())}">
           <div class="adm-card-head">
-            <span>📷 #${i + 1} · ${esc(biGet(g.title, lang) || "Showcase")}</span>
+            <span>📷 #${i + 1} · ${esc(biGet(g.title, lang) || "Showcase")}${g.featured ? `<span class="status-chip-pill">⭐ ${esc(biTxt("แนะนำ", "Featured"))}</span>` : ""}${g.hidden ? `<span class="status-chip-pill is-draft">🙈 ${esc(biTxt("ซ่อนอยู่", "Draft"))}</span>` : ""}</span>
             ${cardToolsHtml("gallery", i, true)}
+          </div>
+          <div class="adm-flag-bar">
+            <label class="adm-check"><input type="checkbox" data-arr-bool="gallery" data-idx="${i}" data-key="featured" ${g.featured ? "checked" : ""} /><span>⭐ ${biTxt("ปักหมุดเด่น (Featured)", "Featured")}</span></label>
+            <label class="adm-check"><input type="checkbox" data-arr-bool="gallery" data-idx="${i}" data-key="hidden" ${g.hidden ? "checked" : ""} /><span>🙈 ${biTxt("ซ่อนชั่วคราว (Draft)", "Draft / Hidden")}</span></label>
+            <select class="adm-select" data-arr="gallery" data-idx="${i}" data-key="fit" aria-label="Image fit">${fitOptions(g.fit)}</select>
           </div>
           <div class="adm-field">
             <label>${biTxt("ภาพปกหลัก (URL หรืออัปโหลดไฟล์ใหม่ — ลบ EXIF อัตโนมัติ)", "Cover Image (URL or upload — EXIF auto-stripped)")}</label>
             <div class="photo-preview-row">
               ${g.image ? `<img class="photo-thumb" src="${esc(resolveSafeImg(g.image))}" alt="preview" />` : ""}
               <input class="adm-input" type="text" data-arr="gallery" data-idx="${i}" data-key="image" value="${esc(g.image || "")}" placeholder="assets/img/..." />
-              ${g.image ? `<button type="button" class="adm-icon-sm del" data-clear-item-img="gallery" data-idx="${i}" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
+              ${g.image ? `<button type="button" class="adm-icon-sm" data-crop-src="${esc(g.image)}" data-crop-scope="gallery" data-crop-idx="${i}" data-crop-pos="0" title="${esc(biTxt("ครอป/หมุนภาพ", "Crop / Rotate"))}">✂️</button><button type="button" class="adm-icon-sm del" data-clear-item-img="gallery" data-idx="${i}" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
               <label class="btn btn-ghost btn-sm">
                 ${esc(t.upload_img)}
                 <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-gal="${i}" />
@@ -1903,14 +1961,34 @@
           ${fieldBi(biTxt("ป้ายหมวด (TH | EN)", "Category Badge (TH | EN)"), `gallery.${i}.tag`)}
           ${fieldBi(biTxt("หัวข้อภาพ (TH | EN)", "Title (TH | EN)"), `gallery.${i}.title`)}
           ${fieldBi(biTxt("คำอธิบาย (TH | EN)", "Caption (TH | EN)"), `gallery.${i}.caption`, true)}
+          <details class="adm-subpanel"${g.beforeImage || g.afterImage || g.videoUrl ? " open" : ""}>
+            <summary>↔️ ${biTxt("ลูกเล่นเสริม: ภาพเปรียบเทียบ ก่อน–หลัง (Before / After) & 🎬 วิดีโอสาธิต", "Extras: Before / After Slider & Video Demo")}</summary>
+            ${baPairHtml("gallery", i, g)}
+            <div class="adm-field">
+              <label>${biTxt("🎬 ลิงก์วิดีโอสาธิต (YouTube หรือลิงก์ .mp4 — ไม่บังคับ)", "🎬 Video Demo URL (YouTube / .mp4 — optional)")}</label>
+              <input class="adm-input" type="url" data-arr="gallery" data-idx="${i}" data-key="videoUrl" value="${esc(g.videoUrl || "")}" placeholder="https://www.youtube.com/watch?v=..." />
+            </div>
+          </details>
         </div>`).join("")}
 
       <h3 class="adm-section-title" data-adm-sec="projects">${biTxt("ผลงาน / โปรเจกต์", "Projects")} <button type="button" class="btn btn-ghost btn-sm" data-add="projects">${esc(t.add)}</button></h3>
+      <div class="quick-drop-bar" data-quick-drop="projects">
+        <small><strong>⚡ ${biTxt("สร้างโปรเจกต์ด่วนจากรูป:", "Quick Drop Project:")}</strong> ${biTxt("ลากรูป 1–8 ใบมาปล่อยตรงนี้ เพื่อสร้างโปรเจกต์ใหม่ทันที", "Drop 1–8 photos here to auto-create a Project card")}</small>
+        <label class="btn btn-primary btn-sm">
+          + ${biTxt("โยนรูปสร้างโปรเจกต์", "Drop / Pick Photos")}
+          <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden data-quick-drop-inp="projects" />
+        </label>
+      </div>
       ${projects.map((p, i) => `
         <div class="adm-card" data-filter-text="${esc(`${biGet(p.title, "th")} ${biGet(p.title, "en")} ${biGet(p.desc, "th")} ${biGet(p.desc, "en")} ${p.category || ""} ${(p.tags || []).join(" ")}`.toLowerCase())}">
           <div class="adm-card-head">
-            <span>${esc(p.emoji || "🐾")} #${i + 1} · ${esc(biGet(p.title, lang) || "Project")}</span>
+            <span>${esc(p.emoji || "🐾")} #${i + 1} · ${esc(biGet(p.title, lang) || "Project")}${p.featured ? `<span class="status-chip-pill">⭐ ${esc(biTxt("แนะนำ", "Featured"))}</span>` : ""}${p.hidden ? `<span class="status-chip-pill is-draft">🙈 ${esc(biTxt("ซ่อนอยู่", "Draft"))}</span>` : ""}</span>
             ${cardToolsHtml("projects", i, true)}
+          </div>
+          <div class="adm-flag-bar">
+            <label class="adm-check"><input type="checkbox" data-arr-bool="projects" data-idx="${i}" data-key="featured" ${p.featured ? "checked" : ""} /><span>⭐ ${biTxt("ปักหมุดเด่น (Featured)", "Featured")}</span></label>
+            <label class="adm-check"><input type="checkbox" data-arr-bool="projects" data-idx="${i}" data-key="hidden" ${p.hidden ? "checked" : ""} /><span>🙈 ${biTxt("ซ่อนชั่วคราว (Draft)", "Draft / Hidden")}</span></label>
+            <select class="adm-select" data-arr="projects" data-idx="${i}" data-key="fit" aria-label="Image fit">${fitOptions(p.fit)}</select>
           </div>
           ${fieldBi(biTxt("ชื่อผลงาน (TH | EN)", "Project Title (TH | EN)"), `projects.${i}.title`)}
           ${fieldBi(biTxt("คำอธิบาย (TH | EN)", "Description (TH | EN)"), `projects.${i}.desc`, true)}
@@ -1927,7 +2005,7 @@
             <div class="photo-preview-row">
               ${p.image ? `<img class="photo-thumb" src="${esc(resolveSafeImg(p.image))}" alt="preview" />` : ""}
               <input class="adm-input" type="text" data-arr="projects" data-idx="${i}" data-key="image" value="${esc(p.image || "")}" placeholder="assets/img/..." />
-              ${p.image ? `<button type="button" class="adm-icon-sm del" data-clear-item-img="projects" data-idx="${i}" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
+              ${p.image ? `<button type="button" class="adm-icon-sm" data-crop-src="${esc(p.image)}" data-crop-scope="projects" data-crop-idx="${i}" data-crop-pos="0" title="${esc(biTxt("ครอป/หมุนภาพ", "Crop / Rotate"))}">✂️</button><button type="button" class="adm-icon-sm del" data-clear-item-img="projects" data-idx="${i}" title="${esc(t.clear_img)}" aria-label="${esc(t.clear_img)}">✕</button>` : ""}
               <label class="btn btn-ghost btn-sm">
                 ${esc(t.upload_img)}
                 <input type="file" accept="image/png,image/jpeg,image/webp" hidden data-upload-proj="${i}" />
@@ -1940,6 +2018,20 @@
             <div class="adm-field"><label>${biTxt("ลิงก์เว็บ (Live URL)", "Live Website URL")}</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="url" value="${esc(p.url || "")}" /></div>
             <div class="adm-field"><label>${biTxt("ลิงก์ซอร์สโค้ด (Repo URL)", "Source Repo URL")}</label><input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="repo" value="${esc(p.repo || "")}" /></div>
           </div>
+          <div class="adm-field">
+            <label>${biTxt("🎬 ลิงก์วิดีโอสาธิต (YouTube หรือลิงก์ .mp4 — ไม่บังคับ)", "🎬 Video Demo URL (YouTube / .mp4 — optional)")}</label>
+            <input class="adm-input" type="url" data-arr="projects" data-idx="${i}" data-key="videoUrl" value="${esc(p.videoUrl || "")}" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <details class="adm-subpanel"${p.beforeImage || p.afterImage ? " open" : ""}>
+            <summary>↔️ ${biTxt("ภาพเปรียบเทียบ ก่อน–หลัง (Before / After Slider)", "Before / After Interactive Comparison")}</summary>
+            ${baPairHtml("projects", i, p)}
+          </details>
+          <details class="adm-subpanel"${biGet(p.caseStudy?.problem, "th") || biGet(p.caseStudy?.solution, "th") || biGet(p.caseStudy?.impact, "th") || biGet(p.caseStudy?.problem, "en") ? " open" : ""}>
+            <summary>🧩 ${biTxt("แม่แบบ Case Study สั้น (โจทย์ → วิธีแก้ → ผลลัพธ์)", "Mini Case Study (Challenge → Solution → Impact)")}</summary>
+            ${fieldBi(biTxt("โจทย์ / ปัญหาที่เจอ (TH | EN)", "Challenge / Problem (TH | EN)"), `projects.${i}.caseStudy.problem`)}
+            ${fieldBi(biTxt("วิธีแก้ & เครื่องมือที่ใช้ (TH | EN)", "Solution & Tools (TH | EN)"), `projects.${i}.caseStudy.solution`)}
+            ${fieldBi(biTxt("ผลลัพธ์ที่ได้ (TH | EN)", "Impact & Result (TH | EN)"), `projects.${i}.caseStudy.impact`)}
+          </details>
         </div>`).join("")}
 
       <h3 class="adm-section-title" data-adm-sec="posts">${biTxt("บันทึกไอที & บทความ (IT Notes)", "IT Field Notes & Articles")} <button type="button" class="btn btn-ghost btn-sm" data-add="posts">${esc(t.add)}</button></h3>
@@ -2229,6 +2321,307 @@
     };
   }
 
+  let lastPasteTarget = null;
+
+  function openCropperModal(imgSrc, onSaved) {
+    const old = $("#crop-submodal");
+    if (old) old.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "crop-submodal";
+    wrap.className = "studio-submodal-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="studio-submodal-card">
+        <div class="studio-submodal-head">
+          <strong>✂️ ${esc(biTxt("ครอป / หมุนรูปภาพ", "Crop & Rotate Image"))}</strong>
+          <button type="button" class="modal-close" id="crop-close" aria-label="${esc(L().close)}">✕</button>
+        </div>
+        <div class="studio-submodal-body">
+          <div class="crop-ctrl-bar">
+            <button type="button" class="btn btn-ghost btn-sm" id="crop-rot-l">↺ ${esc(biTxt("หมุนซ้าย 90°", "Rotate -90°"))}</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="crop-rot-r">↻ ${esc(biTxt("หมุนขวา 90°", "Rotate +90°"))}</button>
+            <button type="button" class="style-chip-btn" data-crop-ratio="0" aria-pressed="true">${esc(biTxt("สัดส่วนต้นฉบับ", "Original"))}</button>
+            <button type="button" class="style-chip-btn" data-crop-ratio="1.7778" aria-pressed="false">16:9</button>
+            <button type="button" class="style-chip-btn" data-crop-ratio="1.3333" aria-pressed="false">4:3</button>
+            <button type="button" class="style-chip-btn" data-crop-ratio="1" aria-pressed="false">1:1</button>
+          </div>
+          <div class="crop-stage"><canvas id="crop-canvas"></canvas></div>
+          <div class="adm-grid-2">
+            <div class="adm-field">
+              <label>${esc(biTxt("ซูมภาพ (Zoom)", "Zoom"))} <span id="crop-zoom-val">100%</span></label>
+              <input class="adm-input" type="range" id="crop-zoom" min="100" max="250" value="100" />
+            </div>
+            <div class="adm-field">
+              <label>${esc(biTxt("เลื่อนแนวนอน / แนวตั้ง", "Pan X / Pan Y (or drag canvas)"))}</label>
+              <div class="adm-grid-2">
+                <input class="adm-input" type="range" id="crop-pan-x" min="-100" max="100" value="0" />
+                <input class="adm-input" type="range" id="crop-pan-y" min="-100" max="100" value="0" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="studio-foot">
+          <small>${esc(biTxt("บันทึกเป็น WebP พร้อมลบ EXIF อัตโนมัติ", "Exports clean WebP without EXIF"))}</small>
+          <div class="studio-foot-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="crop-cancel">${esc(L().close)}</button>
+            <button type="button" class="btn btn-primary btn-sm" id="crop-apply">✓ ${esc(biTxt("ใช้ภาพที่ปรับแล้ว", "Apply & Save"))}</button>
+          </div>
+        </footer>
+      </div>`;
+    rootEl.appendChild(wrap);
+    if (typeof App.openModal === "function") App.openModal(wrap, $("#crop-rot-r", wrap));
+
+    const close = () => {
+      if (typeof App.closeModal === "function") App.closeModal(wrap);
+      wrap.remove();
+    };
+    wrap.onclick = (e) => { if (e.target === wrap) close(); };
+    $("#crop-close", wrap).onclick = close;
+    $("#crop-cancel", wrap).onclick = close;
+
+    let rot = 0;
+    let ratio = 0;
+    let zoom = 1;
+    let panX = 0;
+    let panY = 0;
+    const canvas = $("#crop-canvas", wrap);
+    const ctx = canvas.getContext("2d");
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+
+    const draw = (exportScale = false) => {
+      if (!img.naturalWidth) return;
+      const rw = rot % 180 === 0 ? img.naturalWidth : img.naturalHeight;
+      const rh = rot % 180 === 0 ? img.naturalHeight : img.naturalWidth;
+      const targetRatio = ratio > 0 ? ratio : (rw / rh);
+      const maxOut = exportScale ? 1100 : 480;
+      let outW, outH;
+      if (targetRatio >= 1) { outW = maxOut; outH = Math.max(120, Math.round(maxOut / targetRatio)); }
+      else { outH = maxOut; outW = Math.max(120, Math.round(maxOut * targetRatio)); }
+      canvas.width = outW;
+      canvas.height = outH;
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, outW, outH);
+      const baseScale = Math.max(outW / rw, outH / rh);
+      const s = baseScale * zoom;
+      const maxShiftX = Math.max(0, (rw * s - outW) / 2);
+      const maxShiftY = Math.max(0, (rh * s - outH) / 2);
+      const ox = (panX / 100) * maxShiftX;
+      const oy = (panY / 100) * maxShiftY;
+
+      ctx.save();
+      ctx.translate(outW / 2 + ox, outH / 2 + oy);
+      ctx.rotate((rot * Math.PI) / 180);
+      ctx.scale(s, s);
+      ctx.drawImage(img, -img.naturalWidth / 2, -img.naturalHeight / 2);
+      ctx.restore();
+    };
+
+    img.onload = () => draw(false);
+    img.onerror = () => { App.toast(biTxt("ไม่สามารถโหลดภาพสำหรับครอปได้ (ติดสิทธิ์ CORS ของลิงก์ภายนอก)", "Cannot crop external CORS-restricted image")); close(); };
+    img.src = imgSrc;
+
+    $("#crop-rot-l", wrap).onclick = () => { rot = (rot + 270) % 360; draw(false); };
+    $("#crop-rot-r", wrap).onclick = () => { rot = (rot + 90) % 360; draw(false); };
+    $$("[data-crop-ratio]", wrap).forEach((b) => {
+      b.onclick = () => {
+        ratio = Number(b.dataset.cropRatio || 0);
+        $$("[data-crop-ratio]", wrap).forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+        draw(false);
+      };
+    });
+    $("#crop-zoom", wrap).oninput = (e) => {
+      zoom = Number(e.target.value || 100) / 100;
+      $("#crop-zoom-val", wrap).textContent = `${Math.round(zoom * 100)}%`;
+      draw(false);
+    };
+    $("#crop-pan-x", wrap).oninput = (e) => { panX = Number(e.target.value || 0); draw(false); };
+    $("#crop-pan-y", wrap).oninput = (e) => { panY = Number(e.target.value || 0); draw(false); };
+
+    let dragStart = null;
+    canvas.onpointerdown = (e) => { dragStart = { x: e.clientX, y: e.clientY, px: panX, py: panY }; canvas.setPointerCapture?.(e.pointerId); };
+    canvas.onpointermove = (e) => {
+      if (!dragStart) return;
+      panX = Math.max(-100, Math.min(100, Math.round(dragStart.px + (e.clientX - dragStart.x) * 0.6)));
+      panY = Math.max(-100, Math.min(100, Math.round(dragStart.py + (e.clientY - dragStart.y) * 0.6)));
+      $("#crop-pan-x", wrap).value = String(panX);
+      $("#crop-pan-y", wrap).value = String(panY);
+      draw(false);
+    };
+    canvas.onpointerup = () => { dragStart = null; };
+
+    $("#crop-apply", wrap).onclick = async () => {
+      const btn = $("#crop-apply", wrap);
+      btn.disabled = true;
+      draw(true);
+      try {
+        const blob = await new Promise((resolve) => canvas.toBlob((b) => resolve(b), "image/webp", 0.88));
+        if (!blob) throw new Error("CROP_FAILED");
+        await onSaved(blob, canvas.width, canvas.height);
+        close();
+      } catch (err) {
+        App.toast(mapAuthError(err));
+        btn.disabled = false;
+      }
+    };
+  }
+
+  function purgeAssetFromDraft(assetId) {
+    if (!draft) return;
+    const strip = (u) => (u === assetId ? "" : u);
+    draft.photo = strip(draft.photo);
+    draft.altPhoto = strip(draft.altPhoto);
+    (draft.projects || []).forEach((p) => {
+      p.image = strip(p.image);
+      p.beforeImage = strip(p.beforeImage);
+      p.afterImage = strip(p.afterImage);
+      if (Array.isArray(p.images)) {
+        p.images = p.images.filter((u) => u !== assetId);
+        if (!p.image && p.images.length) p.image = p.images[0];
+      }
+    });
+    (draft.gallery || []).forEach((g) => {
+      g.image = strip(g.image);
+      g.beforeImage = strip(g.beforeImage);
+      g.afterImage = strip(g.afterImage);
+      if (Array.isArray(g.images)) {
+        g.images = g.images.filter((u) => u !== assetId);
+        if (!g.image && g.images.length) g.image = g.images[0];
+      }
+    });
+    (draft.customBlocks || []).forEach((b) => { b.image = strip(b.image); });
+  }
+
+  async function openMediaVaultModal(onPick = null) {
+    const old = $("#vault-submodal");
+    if (old) old.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "vault-submodal";
+    wrap.className = "studio-submodal-backdrop";
+    wrap.setAttribute("role", "dialog");
+    wrap.setAttribute("aria-modal", "true");
+    wrap.innerHTML = `
+      <div class="studio-submodal-card">
+        <div class="studio-submodal-head">
+          <strong>🗂️ ${esc(biTxt("คลังสื่อในเว็บไซต์ (สูงสุด 100 MB)", "Website Media Vault (Max 100 MB)"))}</strong>
+          <button type="button" class="modal-close" id="vault-close" aria-label="${esc(L().close)}">✕</button>
+        </div>
+        <div class="studio-submodal-body" id="vault-body"></div>
+      </div>`;
+    rootEl.appendChild(wrap);
+    if (typeof App.openModal === "function") App.openModal(wrap, $("#vault-close", wrap));
+
+    const close = () => {
+      if (typeof App.closeModal === "function") App.closeModal(wrap);
+      wrap.remove();
+    };
+    wrap.onclick = (e) => { if (e.target === wrap) close(); };
+    $("#vault-close", wrap).onclick = close;
+
+    const renderList = async () => {
+      const vb = $("#vault-body", wrap);
+      if (!vb) return;
+      const items = Sec.listMediaAssets ? await Sec.listMediaAssets(draft) : [];
+      const unusedCount = items.filter((a) => !a.used).length;
+      vb.innerHTML = `
+        <div class="vault-toolbar">
+          <span class="quota-pill">${esc(formatQuota())}</span>
+          <div class="studio-foot-actions">
+            <label class="btn btn-primary btn-sm">
+              + ${esc(biTxt("อัปโหลดเข้าคลัง", "Upload to Vault"))}
+              <input type="file" accept="image/png,image/jpeg,image/webp" multiple hidden id="vault-batch-up" />
+            </label>
+            ${unusedCount ? `<button type="button" class="btn btn-ghost btn-sm" id="vault-gc-btn">🧹 ${esc(biTxt(`กวาดลบรูปที่ไม่ได้ใช้ (${unusedCount})`, `Sweep Unused (${unusedCount})`))}</button>` : ""}
+          </div>
+        </div>
+        ${items.length
+          ? `<div class="vault-grid">
+              ${items.map((a) => `
+                <div class="vault-item">
+                  <img src="${esc(a.url)}" alt="" />
+                  <div class="vault-meta">
+                    <span>${a.width && a.height ? `${a.width}×${a.height}` : "WebP"} · ${Math.max(1, Math.round((a.bytes || 0) / 1024))} KB</span>
+                    <span class="vault-status ${a.used ? "is-used" : "is-unused"}">${esc(a.used ? biTxt("ใช้งานอยู่", "In Use") : biTxt("ไม่ได้ใช้", "Unused"))}</span>
+                  </div>
+                  <div class="vault-acts">
+                    ${onPick ? `<button type="button" class="btn btn-primary btn-sm" data-vpick="${esc(a.id)}">+ ${esc(biTxt("เลือก", "Pick"))}</button>` : ""}
+                    <button type="button" class="adm-icon-sm" data-vcrop="${esc(a.id)}" title="${esc(biTxt("ครอป/หมุน", "Crop/Rotate"))}">✂️</button>
+                    <button type="button" class="adm-icon-sm del" data-vdel="${esc(a.id)}" title="${esc(L().remove)}">🗑</button>
+                  </div>
+                </div>`).join("")}
+            </div>`
+          : `<p><small>${esc(biTxt("ยังไม่มีภาพที่อัปโหลดเก็บในคลัง 100 MB (กดอัปโหลดด้านบน หรือลากวางภาพในการ์ดผลงานได้เลย)", "No uploaded images stored in your 100 MB browser vault yet."))}</small></p>`}`;
+
+      $("#vault-batch-up", vb).onchange = async (e) => {
+        const files = Array.from(e.target.files || []).filter((f) => /^image\/(png|jpeg|webp)$/i.test(f.type));
+        if (!files.length) return;
+        App.toast(L().uploading);
+        try {
+          for (const f of files.slice(0, 12)) {
+            const p = await Sec.processImageFile(f, 1200);
+            await Sec.saveMediaBlob(p.blob, "vault", { width: p.width, height: p.height });
+          }
+          refreshStudioQuota();
+          await renderList();
+          App.toast(biTxt(`✓ เพิ่มเข้าคลัง ${files.length} รูปแล้ว`, `✓ Added ${files.length} image(s) to Vault`));
+        } catch (err) {
+          App.toast(mapAuthError(err));
+        } finally {
+          e.target.value = "";
+        }
+      };
+
+      const gcBtn = $("#vault-gc-btn", vb);
+      if (gcBtn && Sec.gcUnusedMedia) {
+        gcBtn.onclick = async () => {
+          await Sec.gcUnusedMedia(draft);
+          refreshStudioQuota();
+          await renderList();
+          App.toast(biTxt("🧹 กวาดลบรูปที่ไม่ได้ใช้เรียบร้อยแล้ว", "🧹 Swept unused media files"));
+        };
+      }
+
+      $$("[data-vpick]", vb).forEach((b) => {
+        b.onclick = () => {
+          if (onPick) onPick(b.dataset.vpick);
+          close();
+        };
+      });
+      $$("[data-vcrop]", vb).forEach((b) => {
+        b.onclick = () => {
+          const item = items.find((x) => x.id === b.dataset.vcrop);
+          if (!item?.url) return;
+          openCropperModal(item.url, async (blob, w, h) => {
+            await Sec.saveMediaBlob(blob, "crop", { width: w, height: h });
+            refreshStudioQuota();
+            await renderList();
+            App.toast(biTxt("✓ บันทึกรูปครอปใหม่เข้าคลังแล้ว", "✓ Saved cropped copy to Vault"));
+          });
+        };
+      });
+      $$("[data-vdel]", vb).forEach((b) => {
+        b.onclick = async () => {
+          const assetId = b.dataset.vdel;
+          const item = items.find((x) => x.id === assetId);
+          if (item?.used) {
+            if (!confirm(biTxt("ภาพนี้กำลังถูกใช้งานบนการ์ดอยู่ ต้องการลบออกจากคลังและถอดออกจากหน้าเว็บด้วยหรือไม่?", "This image is currently used in a card. Remove it from the vault and unlink it from cards?"))) return;
+            purgeAssetFromDraft(assetId);
+            commitDraftChange(true);
+          } else if (!confirm(L().confirm_del_img)) {
+            return;
+          }
+          if (Sec.deleteMediaAsset) await Sec.deleteMediaAsset(assetId);
+          refreshStudioQuota();
+          await renderList();
+        };
+      });
+    };
+
+    await renderList();
+  }
+
   function renderStudio() {
     if (!studioOpen) return;
     let backdrop = $("#studio-backdrop");
@@ -2268,7 +2661,7 @@
             </div>
           </div>
           <div class="studio-head-actions">
-            <span class="quota-pill" id="studio-quota">${esc(formatQuota())}</span>
+            <button type="button" class="quota-pill-btn" id="studio-quota" title="${esc(biTxt("คลิกเพื่อเปิดคลังสื่อ 100 MB", "Click to manage 100 MB Media Vault"))}">${esc(formatQuota())}</button>
             ${localMode
               ? `<button type="button" class="btn btn-ghost btn-sm" id="studio-site-lock">🔒 ${esc(t.lock_now)}</button>
                  ${canAdmin ? `<button type="button" class="btn btn-ghost btn-sm" id="studio-gh-login">GitHub ↗</button>` : ""}`
@@ -2302,6 +2695,7 @@
     }
     backdrop.onclick = (e) => { if (e.target === backdrop) closeStudio(); };
     $("#studio-close", backdrop).onclick = closeStudio;
+    if ($("#studio-quota", backdrop)) $("#studio-quota", backdrop).onclick = () => { if (!viewer) openMediaVaultModal(null); };
     if ($("#studio-lock", backdrop)) $("#studio-lock", backdrop).onclick = () => { GH.lockSession("manual"); closeStudio(); };
     if ($("#studio-site-lock", backdrop)) $("#studio-site-lock", backdrop).onclick = () => { Sec.logoutSiteUser && Sec.logoutSiteUser("manual"); closeStudio(); App.toast("🔒"); };
     if ($("#studio-gh-login", backdrop)) $("#studio-gh-login", backdrop).onclick = () => { closeStudio(); authOpen = true; forceTokenSetup = false; renderAuthModal("", { openGh: true }); };
@@ -2557,8 +2951,8 @@
       stats: () => ({ value: "10+", label: { th: "โปรเจกต์", en: "Projects" } }),
       experience: () => ({ period: { th: "2567 – ปัจจุบัน", en: "2024 – Present" }, current: false, title: { th: "ตำแหน่ง", en: "Role" }, org: { th: "องค์กร", en: "Organization" }, points: { th: [], en: [] }, tags: [] }),
       skills: () => ({ group: { th: "กลุ่มทักษะ", en: "Skill Group" }, items: [{ name: { th: "ทักษะใหม่", en: "New Skill" }, level: 80 }] }),
-      projects: () => ({ emoji: "💻", image: "assets/img/showcase-it.svg", images: ["assets/img/showcase-it.svg"], title: { th: "ชื่อโปรเจกต์", en: "Project Title" }, desc: { th: "รายละเอียด", en: "Description" }, year: String(new Date().getFullYear()), category: "IT", tags: [], url: "", repo: "" }),
-      gallery: () => ({ image: "assets/img/showcase-camera.svg", images: ["assets/img/showcase-camera.svg"], tag: { th: "ภาพกิจกรรม", en: "Showcase" }, title: { th: "ชื่อภาพ / ผลงาน", en: "Photo Title" }, caption: { th: "รายละเอียดสั้นๆ...", en: "Short caption..." } }),
+      projects: () => ({ emoji: "💻", image: "assets/img/showcase-it.svg", images: ["assets/img/showcase-it.svg"], beforeImage: "", afterImage: "", videoUrl: "", fit: "auto", featured: false, hidden: false, title: { th: "ชื่อโปรเจกต์", en: "Project Title" }, desc: { th: "รายละเอียด", en: "Description" }, year: String(new Date().getFullYear()), category: "IT", tags: [], url: "", repo: "", caseStudy: { problem: { th: "", en: "" }, solution: { th: "", en: "" }, impact: { th: "", en: "" } } }),
+      gallery: () => ({ image: "assets/img/showcase-camera.svg", images: ["assets/img/showcase-camera.svg"], beforeImage: "", afterImage: "", videoUrl: "", fit: "auto", featured: false, hidden: false, tag: { th: "ภาพกิจกรรม", en: "Showcase" }, title: { th: "ชื่อภาพ / ผลงาน", en: "Photo Title" }, caption: { th: "รายละเอียดสั้นๆ...", en: "Short caption..." } }),
       posts: () => ({ date: new Date().toISOString().slice(0, 10), emoji: "💡", tag: { th: "ไอที", en: "IT" }, title: { th: "หัวข้อบันทึก", en: "Note Title" }, body: { th: "เนื้อหา...", en: "Content..." } }),
       education: () => ({ period: { th: "", en: "" }, degree: { th: "ปริญญา / สาขา", en: "Degree" }, school: { th: "สถาบัน", en: "Institution" } }),
       certifications: () => ({ period: { th: "", en: "" }, degree: { th: "ใบรับรอง", en: "Certification" }, school: { th: "ผู้รับรอง", en: "Issuer" } }),
@@ -2569,7 +2963,8 @@
       b.onclick = () => {
         const k = b.dataset.add;
         draft[k] = draft[k] || [];
-        if (k === "customBlocks" && draft[k].length >= 12) { App.toast(biTxt("เพิ่มบล็อกได้สูงสุด 12 บล็อก", "Max 12 custom blocks")); return; }
+        const maxCaps = { customBlocks: 12, gallery: 24, projects: 30 };
+        if (maxCaps[k] && draft[k].length >= maxCaps[k]) { App.toast(biTxt(`เพิ่มได้สูงสุด ${maxCaps[k]} รายการ`, `Max ${maxCaps[k]} items`)); return; }
         draft[k].push(defaults[k]());
         commitDraftChange(true);
       };
@@ -2814,6 +3209,206 @@
         }
       };
     });
+
+    const addFilesToItemDeck = async (scope, idx, fileList) => {
+      const files = Array.from(fileList || []).filter((f) => /^image\/(png|jpeg|webp)$/i.test(f.type));
+      if (!files.length) { App.toast(biTxt("รองรับเฉพาะไฟล์ PNG, JPG, WEBP", "Only PNG, JPG, WEBP images supported")); return; }
+      const item = draft[scope]?.[idx];
+      if (!item) return;
+      App.toast(L().uploading);
+      try {
+        const list = ensureImagesList(item);
+        let added = 0;
+        let usedFallback = false;
+        for (const f of files.slice(0, 8)) {
+          if (list.length >= 8) break;
+          const res = await handleSingleFile(f, `${scope}-${idx + 1}`, 1000);
+          if (res.fellBack) usedFallback = true;
+          if (!list.includes(res.url)) { list.push(res.url); added++; }
+        }
+        item.images = list;
+        if (!item.image && list.length) item.image = list[0];
+        commitDraftChange(true);
+        App.toast(usedFallback ? L().staged_local_fallback : (added ? L().added_imgs.replace("{n}", added) : L().deck_full));
+      } catch (err) {
+        App.toast(mapAuthError(err));
+      }
+    };
+
+    const runQuickDropCreate = async (scope, fileList) => {
+      const files = Array.from(fileList || []).filter((f) => /^image\/(png|jpeg|webp)$/i.test(f.type));
+      if (!files.length) { App.toast(biTxt("กรุณาเลือกหรือลากไฟล์รูปภาพ PNG/JPG/WEBP", "Please drop PNG/JPG/WEBP image files")); return; }
+      const maxCap = scope === "gallery" ? 24 : 30;
+      draft[scope] = draft[scope] || [];
+      if (draft[scope].length >= maxCap) {
+        App.toast(biTxt(`เพิ่มรายการได้สูงสุด ${maxCap} รายการ`, `Maximum ${maxCap} items reached`));
+        return;
+      }
+      App.toast(L().uploading);
+      try {
+        const urls = [];
+        let usedFallback = false;
+        for (const f of files.slice(0, 8)) {
+          const res = await handleSingleFile(f, `${scope}-qd`, 1000);
+          if (res.fellBack) usedFallback = true;
+          if (!urls.includes(res.url)) urls.push(res.url);
+        }
+        if (!urls.length) return;
+        const cleanTitle = (files[0].name || "")
+          .replace(/\.[^.]+$/, "")
+          .replace(/[_-]+/g, " ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 70) || (scope === "gallery" ? "ผลงานใหม่" : "โปรเจกต์ใหม่");
+        const entry = defaults[scope]();
+        entry.image = urls[0];
+        entry.images = urls;
+        entry.title = { th: cleanTitle, en: cleanTitle };
+        draft[scope].unshift(entry);
+        commitDraftChange(true);
+        App.toast(usedFallback ? L().staged_local_fallback : biTxt(`✨ สร้างการ์ดใหม่พร้อมรูป ${urls.length} ใบแล้ว!`, `✨ Created card with ${urls.length} photo(s)!`));
+      } catch (err) {
+        App.toast(mapAuthError(err));
+      }
+    };
+
+    // Quick Drop Auto-Create controls
+    $$("[data-quick-drop-inp]", body).forEach((inp) => {
+      inp.onchange = async () => {
+        const scope = inp.dataset.quickDropInp;
+        await runQuickDropCreate(scope, inp.files);
+        inp.value = "";
+      };
+    });
+    $$("[data-quick-drop]", body).forEach((box) => {
+      box.ondragover = (e) => { e.preventDefault(); box.classList.add("is-dragover"); };
+      box.ondragleave = () => { box.classList.remove("is-dragover"); };
+      box.ondrop = async (e) => {
+        e.preventDefault();
+        box.classList.remove("is-dragover");
+        await runQuickDropCreate(box.dataset.quickDrop, e.dataTransfer?.files);
+      };
+    });
+
+    // Per-card Drag & Drop deck zone + focus tracking for Ctrl+V paste
+    $$("[data-drop-scope]", body).forEach((zone) => {
+      const remember = () => { lastPasteTarget = { scope: zone.dataset.dropScope, idx: Number(zone.dataset.dropIdx) }; };
+      zone.onfocus = remember;
+      zone.onmouseenter = remember;
+      zone.ondragover = (e) => { e.preventDefault(); zone.classList.add("is-dragover"); remember(); };
+      zone.ondragleave = () => { zone.classList.remove("is-dragover"); };
+      zone.ondrop = async (e) => {
+        e.preventDefault();
+        zone.classList.remove("is-dragover");
+        await addFilesToItemDeck(zone.dataset.dropScope, Number(zone.dataset.dropIdx), e.dataTransfer?.files);
+      };
+      zone.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          const card = zone.closest(".adm-card");
+          card?.querySelector("[data-deck-upload]")?.click();
+        }
+      };
+    });
+
+    // Before / After photo uploads
+    $$("[data-upload-ba]", body).forEach((inp) => {
+      inp.onchange = async () => {
+        const file = inp.files?.[0];
+        if (!file) return;
+        App.toast(L().uploading);
+        try {
+          const res = await handleSingleFile(file, inp.dataset.prefix || "ba", 1000);
+          setByPath(draft, inp.dataset.uploadBa, res.url);
+          commitDraftChange(true);
+          App.toast(res.fellBack ? L().staged_local_fallback : `✓ ${res.label} (${Math.round(res.bytes / 1024)} KB)`);
+        } catch (err) {
+          App.toast(mapAuthError(err));
+        } finally {
+          inp.value = "";
+        }
+      };
+    });
+
+    // Open Cropper / Rotate Editor modal
+    $$("[data-crop-src]", body).forEach((b) => {
+      b.onclick = () => {
+        const rawSrc = b.dataset.cropSrc;
+        const resolved = resolveSafeImg(rawSrc);
+        if (!resolved) return;
+        openCropperModal(resolved, async (blob, w, h) => {
+          const fileObj = new File([blob], "cropped.webp", { type: blob.type || "image/webp" });
+          const res = await handleSingleFile(fileObj, "crop", Math.max(w || 1000, h || 1000));
+          const cPath = b.dataset.cropPath;
+          const cScope = b.dataset.cropScope;
+          if (cPath) {
+            setByPath(draft, cPath, res.url);
+          } else if (cScope && draft[cScope]?.[Number(b.dataset.cropIdx)]) {
+            const item = draft[cScope][Number(b.dataset.cropIdx)];
+            const pos = Number(b.dataset.cropPos);
+            const list = ensureImagesList(item);
+            if (!Number.isNaN(pos) && pos >= 0 && pos < list.length) {
+              list[pos] = res.url;
+              item.images = list;
+              if (pos === 0) item.image = res.url;
+            } else {
+              item.image = res.url;
+              item.images = [res.url, ...list.filter((u) => u !== res.url)].slice(0, 8);
+            }
+          }
+          commitDraftChange(true);
+          App.toast(biTxt("✂️ บันทึกภาพที่ครอป/หมุนแล้ว ✓", "✂️ Saved cropped/rotated image ✓"));
+        });
+      };
+    });
+
+    // Media Vault Manager launch / Reuse existing uploaded photo into a card
+    $$("[data-open-vault]", body).forEach((b) => {
+      b.onclick = () => openMediaVaultModal(null);
+    });
+    $$("[data-vault-pick]", body).forEach((b) => {
+      b.onclick = () => {
+        const scope = b.dataset.vaultPick;
+        const idx = Number(b.dataset.vaultIdx);
+        const targetKey = b.dataset.vaultKey || "";
+        openMediaVaultModal((idOrUrl) => {
+          const item = draft[scope]?.[idx];
+          if (!item) return;
+          if (targetKey) {
+            item[targetKey] = idOrUrl;
+          } else {
+            const list = ensureImagesList(item);
+            if (!list.includes(idOrUrl) && list.length < 8) list.unshift(idOrUrl);
+            item.images = list;
+            item.image = list[0] || idOrUrl;
+          }
+          commitDraftChange(true);
+          App.toast(biTxt("✓ เลือกใช้ภาพจากคลังแล้ว", "✓ Assigned media from vault"));
+        });
+      };
+    });
+
+    // Global Clipboard Image Paste (Ctrl+V) inside open Studio
+    const studioBack = $("#studio-backdrop");
+    if (studioBack) {
+      studioBack.onpaste = async (e) => {
+        if (isViewerRole()) return;
+        const imgFiles = Array.from(e.clipboardData?.items || [])
+          .filter((it) => it.kind === "file" && /^image\//i.test(it.type))
+          .map((it) => it.getAsFile())
+          .filter(Boolean);
+        if (!imgFiles.length) return;
+        e.preventDefault();
+        const zone = e.target?.closest?.(".adm-card")?.querySelector?.("[data-drop-scope]");
+        if (zone) {
+          await addFilesToItemDeck(zone.dataset.dropScope, Number(zone.dataset.dropIdx), imgFiles);
+        } else if (lastPasteTarget && draft[lastPasteTarget.scope]?.[lastPasteTarget.idx]) {
+          await addFilesToItemDeck(lastPasteTarget.scope, lastPasteTarget.idx, imgFiles);
+        } else if (activeTab === "portfolio") {
+          await runQuickDropCreate("gallery", imgFiles);
+        }
+      };
+    }
 
     // Clickable emoji picker bar
     $$("[data-emoji-pick]", body).forEach((b) => {
@@ -3250,6 +3845,8 @@
     for (let i = 0; i < (next.projects || []).length; i++) {
       const p = next.projects[i];
       p.image = await mapUrl(p.image, `project-${i + 1}`);
+      p.beforeImage = await mapUrl(p.beforeImage, `project-${i + 1}-before`);
+      p.afterImage = await mapUrl(p.afterImage, `project-${i + 1}-after`);
       if (Array.isArray(p.images)) {
         for (let j = 0; j < p.images.length; j++) p.images[j] = await mapUrl(p.images[j], `project-${i + 1}-${j + 1}`);
       }
@@ -3257,6 +3854,8 @@
     for (let i = 0; i < (next.gallery || []).length; i++) {
       const g = next.gallery[i];
       g.image = await mapUrl(g.image, `gallery-${i + 1}`);
+      g.beforeImage = await mapUrl(g.beforeImage, `gallery-${i + 1}-before`);
+      g.afterImage = await mapUrl(g.afterImage, `gallery-${i + 1}-after`);
       if (Array.isArray(g.images)) {
         for (let j = 0; j < g.images.length; j++) g.images[j] = await mapUrl(g.images[j], `gallery-${i + 1}-${j + 1}`);
       }

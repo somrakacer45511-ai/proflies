@@ -3,7 +3,7 @@
    - Never caches or intercepts api.github.com requests
    - Network-first for HTML, CSS, JS, and data/profile.json so updates appear promptly
    ========================================================= */
-const CACHE = "proflies-v15";
+const CACHE = "proflies-v16";
 const SHELL = [
   "./",
   "./index.html",

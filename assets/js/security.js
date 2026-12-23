@@ -172,10 +172,19 @@
         ? src.projects.slice(0, 30).map((p) => {
             const image = safeImgUrl(p?.image);
             const images = cleanImages(p?.images, image);
+            const beforeImage = safeImgUrl(p?.beforeImage);
+            const afterImage = safeImgUrl(p?.afterImage);
+            const cs = p?.caseStudy && typeof p.caseStudy === "object" ? p.caseStudy : {};
             return {
               emoji: str(p?.emoji || "🐾", 8),
               image: image || images[0] || "",
               images,
+              beforeImage,
+              afterImage,
+              videoUrl: safeInputUrl(p?.videoUrl),
+              fit: p?.fit === "contain" || p?.fit === "cover" ? p.fit : "auto",
+              featured: Boolean(p?.featured),
+              hidden: Boolean(p?.hidden),
               title: bi(p?.title, 160),
               desc: bi(p?.desc, 600),
               year: str(p?.year, 16),
@@ -183,21 +192,32 @@
               tags: Array.isArray(p?.tags) ? p.tags.slice(0, 12).map((g) => str(g, 40)).filter(Boolean) : [],
               url: safeInputUrl(p?.url),
               repo: safeInputUrl(p?.repo),
+              caseStudy: {
+                problem: bi(cs.problem, 320),
+                solution: bi(cs.solution, 320),
+                impact: bi(cs.impact, 320),
+              },
             };
-          }).filter((p) => p.title.th || p.title.en)
+          }).filter((p) => p.title.th || p.title.en || p.image || p.beforeImage)
         : [],
       gallery: Array.isArray(src.gallery)
-        ? src.gallery.slice(0, 12).map((g) => {
+        ? src.gallery.slice(0, 24).map((g) => {
             const image = safeImgUrl(g?.image);
             const images = cleanImages(g?.images, image);
             return {
               image: image || images[0] || "",
               images,
+              beforeImage: safeImgUrl(g?.beforeImage),
+              afterImage: safeImgUrl(g?.afterImage),
+              videoUrl: safeInputUrl(g?.videoUrl),
+              fit: g?.fit === "contain" || g?.fit === "cover" ? g.fit : "auto",
+              featured: Boolean(g?.featured),
+              hidden: Boolean(g?.hidden),
               tag: bi(g?.tag, 50),
               title: bi(g?.title, 140),
               caption: bi(g?.caption, 400),
             };
-          }).filter((g) => g.image || g.images.length || g.title.th || g.title.en)
+          }).filter((g) => g.image || g.images.length || g.beforeImage || g.title.th || g.title.en)
         : [],
       posts: Array.isArray(src.posts)
         ? src.posts.slice(0, 30).map((p) => ({
@@ -581,10 +601,59 @@
     if (!profObj || typeof profObj !== "object") return refs;
     add(profObj.photo);
     add(profObj.altPhoto);
-    (profObj.projects || []).forEach((p) => { add(p?.image); (p?.images || []).forEach(add); });
-    (profObj.gallery || []).forEach((g) => { add(g?.image); (g?.images || []).forEach(add); });
+    (profObj.projects || []).forEach((p) => { add(p?.image); add(p?.beforeImage); add(p?.afterImage); (p?.images || []).forEach(add); });
+    (profObj.gallery || []).forEach((g) => { add(g?.image); add(g?.beforeImage); add(g?.afterImage); (g?.images || []).forEach(add); });
     (profObj.customBlocks || []).forEach((b) => { add(b?.image); });
     return refs;
+  }
+
+  async function listMediaAssets(profObj = null) {
+    await initSiteStorage();
+    const refs = profObj ? collectMediaRefs(profObj) : new Set();
+    const db = await openSiteDb();
+    if (!db) return [];
+    try {
+      const tx = db.transaction("media", "readonly");
+      const all = await idbReq(tx.objectStore("media").getAll());
+      return (all || [])
+        .filter((rec) => rec && rec.id && rec.blob)
+        .map((rec) => {
+          if (!mediaUrlMap.has(rec.id)) mediaUrlMap.set(rec.id, URL.createObjectURL(rec.blob));
+          mediaSizeMap.set(rec.id, rec.bytes || rec.blob.size || 0);
+          return {
+            id: rec.id,
+            url: mediaUrlMap.get(rec.id) || "",
+            bytes: rec.bytes || rec.blob.size || 0,
+            width: rec.width || 0,
+            height: rec.height || 0,
+            mime: rec.mime || rec.blob.type || "image/webp",
+            createdAt: rec.createdAt || 0,
+            used: refs.has(rec.id),
+          };
+        })
+        .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    } catch (e) {
+      return [];
+    }
+  }
+
+  async function deleteMediaAsset(id) {
+    const key = String(id || "").trim();
+    if (!IDB_IMG_RE.test(key)) return false;
+    const db = await openSiteDb();
+    if (!db) return false;
+    try {
+      const tx = db.transaction("media", "readwrite");
+      await idbReq(tx.objectStore("media").delete(key));
+      const objUrl = mediaUrlMap.get(key);
+      if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) {} }
+      mediaUrlMap.delete(key);
+      mediaSizeMap.delete(key);
+      recomputeMediaStats();
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   async function gcUnusedMedia(profObj) {
@@ -631,10 +700,14 @@
     clone.altPhoto = await conv(clone.altPhoto);
     for (const p of clone.projects || []) {
       p.image = await conv(p.image);
+      p.beforeImage = await conv(p.beforeImage);
+      p.afterImage = await conv(p.afterImage);
       p.images = (await Promise.all((p.images || []).map(conv))).filter(Boolean);
     }
     for (const g of clone.gallery || []) {
       g.image = await conv(g.image);
+      g.beforeImage = await conv(g.beforeImage);
+      g.afterImage = await conv(g.afterImage);
       g.images = (await Promise.all((g.images || []).map(conv))).filter(Boolean);
     }
     for (const b of clone.customBlocks || []) {
@@ -662,11 +735,15 @@
     for (let i = 0; i < (clone.projects || []).length; i++) {
       const p = clone.projects[i];
       p.image = await conv(p.image, `project-${i + 1}`);
+      p.beforeImage = await conv(p.beforeImage, `project-${i + 1}-before`);
+      p.afterImage = await conv(p.afterImage, `project-${i + 1}-after`);
       p.images = await Promise.all((p.images || []).map((u) => conv(u, `project-${i + 1}`)));
     }
     for (let i = 0; i < (clone.gallery || []).length; i++) {
       const g = clone.gallery[i];
       g.image = await conv(g.image, `gallery-${i + 1}`);
+      g.beforeImage = await conv(g.beforeImage, `gallery-${i + 1}-before`);
+      g.afterImage = await conv(g.afterImage, `gallery-${i + 1}-after`);
       g.images = await Promise.all((g.images || []).map((u) => conv(u, `gallery-${i + 1}`)));
     }
     for (let i = 0; i < (clone.customBlocks || []).length; i++) {
@@ -1372,6 +1449,9 @@
     initSiteStorage,
     getMediaStats,
     saveMediaBlob,
+    collectMediaRefs,
+    listMediaAssets,
+    deleteMediaAsset,
     gcUnusedMedia,
     getMediaDataUrl,
     hydrateMediaForExport,
